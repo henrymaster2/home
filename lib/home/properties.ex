@@ -1,100 +1,164 @@
 defmodule Home.Properties do
   @moduledoc """
   The Properties context.
+  Handles Property containers, PropertyImages (cover + optional tagged story photos),
+  Units, public tab filtering, and automatic property availability transitions.
   """
 
   import Ecto.Query, warn: false
+  alias Ecto.Multi
   alias Home.Repo
 
-  alias Home.Properties.Property
   alias Home.Accounts.Scope
+  alias Home.Properties.{Property, PropertyImage, Unit}
+
+  # ============================================================================
+  # PubSub Subscriptions & Broadcasts
+  # ============================================================================
 
   @doc """
   Subscribes to scoped notifications about any property changes.
 
-  The broadcasted messages match the pattern:
-
-    * {:created, %Property{}}
-    * {:updated, %Property{}}
-    * {:deleted, %Property{}}
-
+  Broadcasted messages:
+    - {:created, %Property{}}
+    - {:updated, %Property{}}
+    - {:deleted, %Property{}}
   """
   def subscribe_properties(%Scope{} = scope) do
-    key = scope.user.id
-
-    Phoenix.PubSub.subscribe(Home.PubSub, "user:#{key}:properties")
+    Phoenix.PubSub.subscribe(Home.PubSub, "user:#{scope.user.id}:properties")
   end
 
   defp broadcast_property(%Scope{} = scope, message) do
-    key = scope.user.id
-
-    Phoenix.PubSub.broadcast(Home.PubSub, "user:#{key}:properties", message)
+    Phoenix.PubSub.broadcast(Home.PubSub, "user:#{scope.user.id}:properties", message)
   end
 
   @doc """
-  Returns the list of properties.
+  Subscribes to scoped notifications about any property_image changes.
 
-  ## Examples
+  Broadcasted messages:
+    - {:created, %PropertyImage{}}
+    - {:updated, %PropertyImage{}}
+    - {:deleted, %PropertyImage{}}
+  """
+  def subscribe_property_images(%Scope{} = scope) do
+    Phoenix.PubSub.subscribe(Home.PubSub, "user:#{scope.user.id}:property_images")
+  end
 
-      iex> list_properties(scope)
-      [%Property{}, ...]
+  defp broadcast_property_image(%Scope{} = scope, message) do
+    Phoenix.PubSub.broadcast(Home.PubSub, "user:#{scope.user.id}:property_images", message)
+  end
 
+  # ============================================================================
+  # Scoped Property Queries & Mutations (Landlord Dashboard)
+  # ============================================================================
+
+  @doc """
+  Returns all properties owned by the scoped landlord, with images and units preloaded.
   """
   def list_properties(%Scope{} = scope) do
-    Repo.all_by(Property, user_id: scope.user.id)
+    images_query =
+      from(i in PropertyImage, order_by: [desc: i.is_cover, asc: i.position, asc: i.id])
+
+    units_query = from(u in Unit, order_by: [asc: u.inserted_at, asc: u.id])
+
+    Property
+    |> where([p], p.user_id == ^scope.user.id)
+    |> order_by([p], desc: p.inserted_at)
+    |> preload(property_images: ^images_query, units: ^units_query)
+    |> Repo.all()
   end
 
   @doc """
-  Gets a single property.
-
-  Raises `Ecto.NoResultsError` if the Property does not exist.
-
-  ## Examples
-
-      iex> get_property!(scope, 123)
-      %Property{}
-
-      iex> get_property!(scope, 456)
-      ** (Ecto.NoResultsError)
-
+  Gets a single property owned by the scoped landlord, with images and units preloaded.
+  Raises `Ecto.NoResultsError` if not found or not owned by the user.
   """
   def get_property!(%Scope{} = scope, id) do
-    Repo.get_by!(Property, id: id, user_id: scope.user.id)
+    images_query =
+      from(i in PropertyImage, order_by: [desc: i.is_cover, asc: i.position, asc: i.id])
+
+    units_query = from(u in Unit, order_by: [asc: u.inserted_at, asc: u.id])
+
+    Property
+    |> where([p], p.id == ^id and p.user_id == ^scope.user.id)
+    |> preload(property_images: ^images_query, units: ^units_query)
+    |> Repo.one!()
   end
 
   @doc """
-  Creates a property.
-
-  ## Examples
-
-      iex> create_property(scope, %{field: value})
-      {:ok, %Property{}}
-
-      iex> create_property(scope, %{field: bad_value})
-      {:error, %Ecto.Changeset{}}
-
+  Creates a property container without images.
   """
   def create_property(%Scope{} = scope, attrs) do
     with {:ok, property = %Property{}} <-
            %Property{}
            |> Property.changeset(attrs, scope)
            |> Repo.insert() do
+      property = preload_property(property)
       broadcast_property(scope, {:created, property})
       {:ok, property}
     end
   end
 
   @doc """
-  Updates a property.
+  Atomically creates a Property container and its PropertyImage records
+  (cover/background image + optional additional photos with optional labels & notes).
+  """
+  def create_property_with_images(%Scope{} = scope, property_attrs, images_attrs)
+      when is_list(images_attrs) do
+    normalized_property_attrs = stringify_keys(property_attrs)
 
-  ## Examples
+    cover_url =
+      images_attrs
+      |> Enum.map(&stringify_keys/1)
+      |> Enum.find_value(fn img ->
+        if img["is_cover"] in [true, "true"], do: img["image_url"]
+      end)
 
-      iex> update_property(scope, property, %{field: new_value})
-      {:ok, %Property{}}
+    normalized_property_attrs =
+      if cover_url do
+        Map.put(normalized_property_attrs, "cover_image_url", cover_url)
+      else
+        normalized_property_attrs
+      end
 
-      iex> update_property(scope, property, %{field: bad_value})
-      {:error, %Ecto.Changeset{}}
+    multi =
+      Multi.new()
+      |> Multi.insert(
+        :property,
+        Property.changeset(%Property{}, normalized_property_attrs, scope)
+      )
 
+    multi =
+      images_attrs
+      |> Enum.with_index()
+      |> Enum.reduce(multi, fn {raw_img_attrs, idx}, acc ->
+        img_attrs =
+          raw_img_attrs
+          |> stringify_keys()
+          |> Map.put_new("position", idx)
+
+        Multi.run(acc, {:image, idx}, fn repo, %{property: property} ->
+          %PropertyImage{}
+          |> PropertyImage.changeset(Map.put(img_attrs, "property_id", property.id), scope)
+          |> repo.insert()
+        end)
+      end)
+
+    case Repo.transaction(multi) do
+      {:ok, %{property: property}} ->
+        property = preload_property(property)
+        broadcast_property(scope, {:created, property})
+        {:ok, property}
+
+      {:error, :property, changeset, _changes} ->
+        {:error, changeset}
+
+      {:error, _step, changeset, _changes} ->
+        {:error, changeset}
+    end
+  end
+
+  @doc """
+  Updates a property owned by the scoped landlord.
   """
   def update_property(%Scope{} = scope, %Property{} = property, attrs) do
     true = property.user_id == scope.user.id
@@ -103,28 +167,39 @@ defmodule Home.Properties do
            property
            |> Property.changeset(attrs, scope)
            |> Repo.update() do
+      property = preload_property(property)
       broadcast_property(scope, {:updated, property})
       {:ok, property}
     end
   end
 
   @doc """
-  Deletes a property.
+  Publishes a Draft property. Automatically sets status to "Available" if it already
+  has at least one unit, or "Pending Units" if no units exist yet.
+  """
+  def publish_property(%Scope{} = scope, %Property{} = property) do
+    true = property.user_id == scope.user.id
 
-  ## Examples
+    unit_count =
+      Unit
+      |> where([u], u.property_id == ^property.id)
+      |> Repo.aggregate(:count, :id)
 
-      iex> delete_property(scope, property)
-      {:ok, %Property{}}
+    target_status = if unit_count > 0, do: "Available", else: "Pending Units"
 
-      iex> delete_property(scope, property)
-      {:error, %Ecto.Changeset{}}
+    update_property(scope, property, %{
+      "listing_status" => target_status,
+      "status" => target_status
+    })
+  end
 
+  @doc """
+  Deletes a property owned by the scoped landlord.
   """
   def delete_property(%Scope{} = scope, %Property{} = property) do
     true = property.user_id == scope.user.id
 
-    with {:ok, property = %Property{}} <-
-           Repo.delete(property) do
+    with {:ok, property = %Property{}} <- Repo.delete(property) do
       broadcast_property(scope, {:deleted, property})
       {:ok, property}
     end
@@ -132,87 +207,101 @@ defmodule Home.Properties do
 
   @doc """
   Returns an `%Ecto.Changeset{}` for tracking property changes.
-
-  ## Examples
-
-      iex> change_property(scope, property)
-      %Ecto.Changeset{data: %Property{}}
-
   """
   def change_property(%Scope{} = scope, %Property{} = property, attrs \\ %{}) do
     true = property.user_id == scope.user.id
-
     Property.changeset(property, attrs, scope)
   end
 
-  alias Home.Properties.PropertyImage
-  alias Home.Accounts.Scope
+  # ============================================================================
+  # Public Home Index Queries (Airbnb / Rent / Buy Tabs)
+  # ============================================================================
 
   @doc """
-  Subscribes to scoped notifications about any property_image changes.
-
-  The broadcasted messages match the pattern:
-
-    * {:created, %PropertyImage{}}
-    * {:updated, %PropertyImage{}}
-    * {:deleted, %PropertyImage{}}
-
+  Returns all publicly available properties (status == "Available" and at least 1 unit).
   """
-  def subscribe_property_images(%Scope{} = scope) do
-    key = scope.user.id
+  def list_public_properties do
+    images_query =
+      from(i in PropertyImage, order_by: [desc: i.is_cover, asc: i.position, asc: i.id])
 
-    Phoenix.PubSub.subscribe(Home.PubSub, "user:#{key}:property_images")
+    units_query = from(u in Unit, order_by: [asc: u.inserted_at, asc: u.id])
+
+    has_units_subquery =
+      from(u in Unit, where: u.property_id == parent_as(:property).id)
+
+    Property
+    |> from(as: :property)
+    |> where([property: p], p.listing_status == "Available")
+    |> where([property: _p], exists(has_units_subquery))
+    |> order_by([property: p], desc: p.inserted_at)
+    |> preload(property_images: ^images_query, units: ^units_query)
+    |> Repo.all()
   end
 
-  defp broadcast_property_image(%Scope{} = scope, message) do
-    key = scope.user.id
+  def list_public_properties_by_tab(tab) do
+    purpose = to_string(tab)
 
-    Phoenix.PubSub.broadcast(Home.PubSub, "user:#{key}:property_images", message)
+    images_query =
+      from(i in PropertyImage, order_by: [desc: i.is_cover, asc: i.position, asc: i.id])
+
+    units_query =
+      from(u in Unit, where: u.purpose == ^purpose, order_by: [asc: u.inserted_at, asc: u.id])
+
+    has_purpose_unit_subquery =
+      from(u in Unit,
+        where: u.property_id == parent_as(:property).id and u.purpose == ^purpose
+      )
+
+    base_query =
+      Property
+      |> from(as: :property)
+      |> where([property: p], p.listing_status == "Available")
+      |> where([property: _p], exists(has_purpose_unit_subquery))
+
+    filtered_query =
+      case purpose do
+        "airbnb" -> where(base_query, [property: p], p.is_airbnb == true)
+        "rent" -> where(base_query, [property: p], p.is_rent == true)
+        "buy" -> where(base_query, [property: p], p.is_buy == true)
+        _ -> where(base_query, [property: _p], false)
+      end
+
+    filtered_query
+    |> order_by([property: p], desc: p.inserted_at)
+    |> preload(property_images: ^images_query, units: ^units_query)
+    |> Repo.all()
   end
 
   @doc """
-  Returns the list of property_images.
-
-  ## Examples
-
-      iex> list_property_images(scope)
-      [%PropertyImage{}, ...]
-
+  Fetches a single publicly available property with preloaded images and units.
   """
+  def get_public_property!(id) do
+    images_query =
+      from(i in PropertyImage, order_by: [desc: i.is_cover, asc: i.position, asc: i.id])
+
+    units_query = from(u in Unit, order_by: [asc: u.inserted_at, asc: u.id])
+
+    Property
+    |> where([p], p.id == ^id and p.listing_status == "Available")
+    |> preload(property_images: ^images_query, units: ^units_query)
+    |> Repo.one!()
+  end
+
+  # ============================================================================
+  # Scoped PropertyImage Queries & Mutations
+  # ============================================================================
+
   def list_property_images(%Scope{} = scope) do
-    Repo.all_by(PropertyImage, user_id: scope.user.id)
+    PropertyImage
+    |> where([i], i.user_id == ^scope.user.id)
+    |> order_by([i], desc: i.is_cover, asc: i.position, asc: i.id)
+    |> Repo.all()
   end
 
-  @doc """
-  Gets a single property_image.
-
-  Raises `Ecto.NoResultsError` if the Property image does not exist.
-
-  ## Examples
-
-      iex> get_property_image!(scope, 123)
-      %PropertyImage{}
-
-      iex> get_property_image!(scope, 456)
-      ** (Ecto.NoResultsError)
-
-  """
   def get_property_image!(%Scope{} = scope, id) do
     Repo.get_by!(PropertyImage, id: id, user_id: scope.user.id)
   end
 
-  @doc """
-  Creates a property_image.
-
-  ## Examples
-
-      iex> create_property_image(scope, %{field: value})
-      {:ok, %PropertyImage{}}
-
-      iex> create_property_image(scope, %{field: bad_value})
-      {:error, %Ecto.Changeset{}}
-
-  """
   def create_property_image(%Scope{} = scope, attrs) do
     with {:ok, property_image = %PropertyImage{}} <-
            %PropertyImage{}
@@ -223,18 +312,6 @@ defmodule Home.Properties do
     end
   end
 
-  @doc """
-  Updates a property_image.
-
-  ## Examples
-
-      iex> update_property_image(scope, property_image, %{field: new_value})
-      {:ok, %PropertyImage{}}
-
-      iex> update_property_image(scope, property_image, %{field: bad_value})
-      {:error, %Ecto.Changeset{}}
-
-  """
   def update_property_image(%Scope{} = scope, %PropertyImage{} = property_image, attrs) do
     true = property_image.user_id == scope.user.id
 
@@ -247,40 +324,168 @@ defmodule Home.Properties do
     end
   end
 
-  @doc """
-  Deletes a property_image.
-
-  ## Examples
-
-      iex> delete_property_image(scope, property_image)
-      {:ok, %PropertyImage{}}
-
-      iex> delete_property_image(scope, property_image)
-      {:error, %Ecto.Changeset{}}
-
-  """
   def delete_property_image(%Scope{} = scope, %PropertyImage{} = property_image) do
     true = property_image.user_id == scope.user.id
 
-    with {:ok, property_image = %PropertyImage{}} <-
-           Repo.delete(property_image) do
+    with {:ok, property_image = %PropertyImage{}} <- Repo.delete(property_image) do
       broadcast_property_image(scope, {:deleted, property_image})
       {:ok, property_image}
     end
   end
 
-  @doc """
-  Returns an `%Ecto.Changeset{}` for tracking property_image changes.
-
-  ## Examples
-
-      iex> change_property_image(scope, property_image)
-      %Ecto.Changeset{data: %PropertyImage{}}
-
-  """
   def change_property_image(%Scope{} = scope, %PropertyImage{} = property_image, attrs \\ %{}) do
     true = property_image.user_id == scope.user.id
-
     PropertyImage.changeset(property_image, attrs, scope)
+  end
+
+  # ============================================================================
+  # Scoped Unit Queries & Mutations (With Auto-Availability Sync)
+  # ============================================================================
+
+  @doc """
+  Lists all units belonging to a landlord's property.
+  """
+  def list_units(%Scope{} = scope, %Property{} = property) do
+    true = property.user_id == scope.user.id
+
+    Unit
+    |> where([u], u.property_id == ^property.id)
+    |> order_by([u], asc: u.inserted_at, asc: u.id)
+    |> Repo.all()
+  end
+
+  @doc """
+  Gets a single unit belonging to a landlord's property.
+  """
+  def get_unit!(%Scope{} = scope, %Property{} = property, unit_id) do
+    true = property.user_id == scope.user.id
+    Repo.get_by!(Unit, id: unit_id, property_id: property.id)
+  end
+
+  @doc """
+  Creates a unit inside a property and automatically updates the parent property's
+  availability ("Pending Units" -> "Available") once the first unit is added.
+  """
+  def create_unit(%Scope{} = scope, %Property{} = property, attrs) do
+    true = property.user_id == scope.user.id
+
+    unit_attrs =
+      attrs
+      |> stringify_keys()
+      |> Map.put("property_id", property.id)
+
+    Multi.new()
+    |> Multi.insert(:unit, Unit.changeset(%Unit{}, unit_attrs))
+    |> Multi.run(:sync_property, fn repo, _changes ->
+      sync_property_availability(repo, property)
+    end)
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{unit: unit, sync_property: updated_property}} ->
+        updated_property = preload_property(updated_property)
+        broadcast_property(scope, {:updated, updated_property})
+        {:ok, unit}
+
+      {:error, :unit, changeset, _changes} ->
+        {:error, changeset}
+
+      {:error, _step, reason, _changes} ->
+        {:error, reason}
+    end
+  end
+
+  @doc """
+  Updates an existing unit inside a landlord's property and syncs parent property availability.
+  """
+  def update_unit(%Scope{} = scope, %Property{} = property, %Unit{} = unit, attrs) do
+    true = property.user_id == scope.user.id and unit.property_id == property.id
+
+    Multi.new()
+    |> Multi.update(:unit, Unit.changeset(unit, attrs))
+    |> Multi.run(:sync_property, fn repo, _changes ->
+      sync_property_availability(repo, property)
+    end)
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{unit: unit, sync_property: updated_property}} ->
+        updated_property = preload_property(updated_property)
+        broadcast_property(scope, {:updated, updated_property})
+        {:ok, unit}
+
+      {:error, :unit, changeset, _changes} ->
+        {:error, changeset}
+
+      {:error, _step, reason, _changes} ->
+        {:error, reason}
+    end
+  end
+
+  @doc """
+  Deletes a unit from a landlord's property and reverts property status to "Pending Units"
+  if zero units remain.
+  """
+  def delete_unit(%Scope{} = scope, %Property{} = property, %Unit{} = unit) do
+    true = property.user_id == scope.user.id and unit.property_id == property.id
+
+    Multi.new()
+    |> Multi.delete(:unit, unit)
+    |> Multi.run(:sync_property, fn repo, _changes ->
+      sync_property_availability(repo, property)
+    end)
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{unit: unit, sync_property: updated_property}} ->
+        updated_property = preload_property(updated_property)
+        broadcast_property(scope, {:updated, updated_property})
+        {:ok, unit}
+
+      {:error, :unit, changeset, _changes} ->
+        {:error, changeset}
+
+      {:error, _step, reason, _changes} ->
+        {:error, reason}
+    end
+  end
+
+  @doc """
+  Returns an `%Ecto.Changeset{}` for tracking unit changes.
+  """
+  def change_unit(%Unit{} = unit, attrs \\ %{}) do
+    Unit.changeset(unit, attrs)
+  end
+
+  # ============================================================================
+  # Private Helpers
+  # ============================================================================
+
+  defp sync_property_availability(repo, %Property{} = property) do
+    unit_count =
+      Unit
+      |> where([u], u.property_id == ^property.id)
+      |> repo.aggregate(:count, :id)
+
+    new_status =
+      cond do
+        property.listing_status == "Draft" -> "Draft"
+        unit_count > 0 -> "Available"
+        true -> "Pending Units"
+      end
+
+    property
+    |> Ecto.Changeset.change(%{listing_status: new_status, status: new_status})
+    |> repo.update()
+  end
+
+  defp preload_property(%Property{} = property) do
+    images_query =
+      from(i in PropertyImage, order_by: [desc: i.is_cover, asc: i.position, asc: i.id])
+
+    units_query = from(u in Unit, order_by: [asc: u.inserted_at, asc: u.id])
+
+    Repo.preload(property, [property_images: images_query, units: units_query], force: true)
+  end
+
+  defp stringify_keys(map) when is_map(map) do
+    for {k, v} <- map, into: %{}, do: {to_string(k), v}
   end
 end

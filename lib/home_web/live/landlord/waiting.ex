@@ -10,6 +10,7 @@ defmodule HomeWeb.Process.Text do
   ]
 
   @process_token_salt "landlord-process"
+  @password_setup_salt "landlord-password-setup"
   @impl true
   def mount(params, _session, socket) do
     landlord = current_landlord(params, socket)
@@ -191,8 +192,19 @@ defmodule HomeWeb.Process.Text do
     end
   end
 
+  @impl true
   def handle_event("continue_to_house", _params, socket) do
-    {:noreply, push_navigate(socket, to: ~p"/house")}
+    case socket.assigns.landlord do
+      %{id: id, verification_status: "approved"} ->
+        token = Phoenix.Token.sign(HomeWeb.Endpoint, @password_setup_salt, id)
+        {:noreply, push_navigate(socket, to: ~p"/pass?token=#{token}")}
+
+      _ ->
+        {:noreply,
+         socket
+         |> put_flash(:error, "Your landlord account must be approved before setting a password.")
+         |> push_navigate(to: ~p"/pass")}
+    end
   end
 
   def handle_event("update_message", %{"message" => msg}, socket) do
@@ -1000,7 +1012,7 @@ defmodule HomeWeb.Process.Text do
                   @theme == "light" && "text-slate-600"
                 ]}>
                   You can now share properties for {@landlord.listing_purpose ||
-                    "your selected purpose"}. Continue to the house dashboard to add or manage your listings.
+                    "your selected purpose"}. Continue and set up your password.
                 </p>
                 <button
                   id="approved-modal-continue"
@@ -1009,7 +1021,7 @@ defmodule HomeWeb.Process.Text do
                   class="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
                 >
                   <.icon name="hero-home-modern" class="size-5" />
-                  <span>Go to House</span>
+                  <span>Create password</span>
                 </button>
               </div>
             </div>

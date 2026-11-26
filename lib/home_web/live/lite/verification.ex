@@ -96,6 +96,25 @@ defmodule HomeWeb.Verify.Text do
     {:noreply, socket}
   end
 
+  # for updating landlord pubsub message
+  def handle_info({:admin_verification_updated, updated_landlord}, socket) do
+    landlords =
+      Enum.map(socket.assigns.landlords, fn landlord ->
+        if landlord.id == updated_landlord.id, do: updated_landlord, else: landlord
+      end)
+
+    selected_landlord =
+      case socket.assigns[:selected_landlord] do
+        %{id: id} when id == updated_landlord.id -> updated_landlord
+        other -> other
+      end
+
+    {:noreply,
+     socket
+     |> assign(:landlords, landlords)
+     |> assign(:selected_landlord, selected_landlord)}
+  end
+
   @impl true
   def handle_event("search_landlords", %{"search" => query}, socket) do
     filtered =
@@ -121,16 +140,31 @@ defmodule HomeWeb.Verify.Text do
      |> assign_chat_messages(admin_chat_messages(selected))}
   end
 
+  @impl true
   def handle_event("select_landlord", %{"id" => landlord_id}, socket) do
-    landlord = Enum.find(socket.assigns.landlords, &(to_string(&1.id) == landlord_id))
+    {:noreply,
+     socket
+     |> assign(:sidebar_open, false)
+     |> push_patch(to: ~p"/verify?landlord_id=#{landlord_id}")}
+  end
+
+  @impl true
+  def handle_params(params, _uri, socket) do
+    landlords = socket.assigns.landlords
+    requested_id = params["landlord_id"]
+
+    selected_landlord =
+      case Enum.find(landlords, &(to_string(&1.id) == requested_id)) do
+        nil -> List.first(landlords)
+        found -> found
+      end
 
     {:noreply,
      socket
-     |> assign(:selected_landlord, landlord)
+     |> assign(:selected_landlord, selected_landlord)
      |> assign(:active_chat_section, nil)
      |> assign(:unread_messages, %{})
-     |> assign_chat_messages(admin_chat_messages(landlord))
-     |> assign(:sidebar_open, false)}
+     |> assign_chat_messages(admin_chat_messages(selected_landlord))}
   end
 
   def handle_event("toggle_sidebar", _, socket) do
@@ -230,7 +264,7 @@ defmodule HomeWeb.Verify.Text do
   @impl true
   def handle_event("send_message", %{"message" => msg}, socket) when byte_size(msg) > 0 do
     landlord = socket.assigns.selected_landlord
-    section = socket.assigns[:active_inquire_section] || "Personal Details"
+    section = socket.assigns.active_chat_section || "Personal Details"
 
     case Accounts.update_landlord_section_status(landlord, section, "inquired", msg) do
       {:ok, updated_landlord} ->
@@ -238,6 +272,7 @@ defmodule HomeWeb.Verify.Text do
          socket
          |> update_landlord_in_assigns(updated_landlord)
          |> assign(:active_chat_section, human_section(section))
+         |> assign(:active_inquire_section, nil)
          |> assign(:message_text, "")
          |> put_flash(:info, "Inquiry sent for #{section}")}
 

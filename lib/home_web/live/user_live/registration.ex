@@ -35,7 +35,6 @@ defmodule HomeWeb.UserLive.Registration do
   @impl true
   def handle_event("save", %{"user" => user_params}, socket) do
     result = Accounts.register_user(user_params)
-    IO.inspect(result, label: "REGISTRATION RESULT")
 
     case result do
       {:ok, _user} ->

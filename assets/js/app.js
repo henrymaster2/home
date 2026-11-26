@@ -27,6 +27,7 @@ import topbar from "../vendor/topbar"
 import { HouseSlideshow } from "./hooks/house_slideshow"
 import { HouseCardCycle } from "./hooks/house_card_cycle"
 import { HouseFinder } from "./hooks/house_finder"
+import { OwnerKpiCarousel } from "./hooks/owner_kpi_carousel"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 
@@ -35,7 +36,8 @@ const hooks = {
   ...colocatedHooks,
   HouseSlideshow: HouseSlideshow,
   HouseCardCycle: HouseCardCycle,
-  HouseFinder: HouseFinder
+  HouseFinder: HouseFinder,
+  OwnerKpiCarousel: OwnerKpiCarousel
 }
 
 const liveSocket = new LiveSocket("/live", Socket, {

@@ -183,7 +183,7 @@ defmodule HomeWeb.Lite.DashboardLive do
 
     {:noreply, socket}
   end
-
+#this is for landlord request
   @impl true
   def handle_info({:new_verification_request, new_request}, socket) do
     {:noreply,
@@ -196,6 +196,14 @@ defmodule HomeWeb.Lite.DashboardLive do
        "New verification request received from #{new_request.names}!"
      )}
   end
+
+  #for finishing the landlord submission process 
+  @impl true
+def handle_info({:new_landlord_registration, landlord}, socket) do
+  {:noreply,
+   socket
+   |> put_flash(:info, "New landlord registration submitted by #{landlord.names}!")}
+end
 
   def handle_info({:admin_verification_updated, _landlord}, socket) do
     {:noreply, assign(socket, :verified_landlord_count, Accounts.count_verified_landlords())}

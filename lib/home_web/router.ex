@@ -28,7 +28,7 @@ defmodule HomeWeb.Router do
     live "/housedetail", HouseDetailLive
     post "/users/log_in", UserSessionController, :create
     delete "/users/log_out", UserSessionController, :delete
-    live "/house", Ownerdash, :index
+    live "/pass", Text.Pass
     live "/verification", Lite.Register
     get "/auth/google", GoogleAuthController, :request
     get "/auth/google/callback", GoogleAuthController, :callback
@@ -71,6 +71,7 @@ defmodule HomeWeb.Router do
       live "/home", Lite.DashboardLive
       live "/verify", Verify.Text
       live "/landlords", Lite.Landlords
+      live "/house", Ownerdash, :index
       # settings
       live "/users/settings", UserLive.Settings, :edit
       live "/users/settings/confirm-email/:token", UserLive.Settings, :confirm_email

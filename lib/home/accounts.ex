@@ -66,8 +66,8 @@ defmodule Home.Accounts do
       when is_binary(email) and is_binary(password) do
     user = Repo.get_by(User, email: email)
 
-    IO.inspect(user, label: "USER FROM DATABASE")
-    IO.inspect(User.valid_password?(user, password), label: "PASSWORD VALID?")
+    # IO.inspect(user, label: "USER FROM DATABASE")
+    # IO.inspect(User.valid_password?(user, password), label: "PASSWORD VALID?")
 
     if User.valid_password?(user, password), do: user
   end
@@ -993,6 +993,25 @@ defmodule Home.Accounts do
       true -> "pending"
     end
   end
+
+  @doc """
+  Updates the password for a verified (`verification_status == "approved"`) landlord's user account.
+  """
+  def set_verified_landlord_password(%{verification_status: "approved", user_id: user_id}, attrs)
+      when not is_nil(user_id) do
+    case Repo.get(User, user_id) do
+      nil ->
+        {:error, :user_not_found}
+
+      %User{} = user ->
+        case update_user_password(user, attrs) do
+          {:ok, {updated_user, _expired_tokens}} -> {:ok, updated_user}
+          {:error, %Ecto.Changeset{} = changeset} -> {:error, changeset}
+        end
+    end
+  end
+
+  def set_verified_landlord_password(_landlord, _attrs), do: {:error, :not_verified}
 
   # ============================================================================
   # admin notes for allowing threaded inquiry mesages

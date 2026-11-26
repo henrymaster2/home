@@ -38,7 +38,16 @@ defmodule HomeWeb.UserAuth do
   @doc "Returns the path to redirect to after log in based on user role."
   def signed_in_path(%{role: "admin"}), do: ~p"/admin"
   def signed_in_path(%{role: "admin_lite"}), do: ~p"/home"
-  def signed_in_path(%{role: "landlord"}), do: ~p"/house"
+
+  def signed_in_path(%{id: user_id, role: "landlord"}) do
+    if Home.Accounts.Landlord.approved_landlord?(user_id) do
+      ~p"/house"
+    else
+      # or wherever unverified landlords should go
+      ~p"/log-in"
+    end
+  end
+
   def signed_in_path(_user), do: ~p"/"
 
   @doc """

@@ -100,6 +100,7 @@ defmodule HomeWeb.Lite.Register do
 
     {:ok, socket}
   end
+  
 
   @impl true
   def handle_event("save_draft", params, socket) do
@@ -126,6 +127,7 @@ defmodule HomeWeb.Lite.Register do
      |> assign(:theme, new_theme)
      |> push_event("set_global_theme", %{theme: new_theme})}
   end
+
 
   @impl true
   def handle_event("restore_theme", %{"theme" => theme}, socket)
@@ -313,48 +315,67 @@ defmodule HomeWeb.Lite.Register do
   end
 
   defp register_landlord(params, invite, socket) do
-    {uploaded_urls, upload_errors} = consume_all_uploads(socket)
+  {uploaded_urls, upload_errors} = consume_all_uploads(socket)
 
-    form_data =
-      socket.assigns.form_data
-      |> Map.merge(form_values(params))
-      |> Map.merge(uploaded_urls)
+  clean_params = form_values(params)
 
-    if upload_errors == [] do
-      case Accounts.complete_landlord_registration(invite, form_data) do
-        {:ok, landlord} ->
-          Accounts.mark_invite_as_used(invite)
+  enabled? =
+    cond do
+      Map.has_key?(clean_params, "enable_payouts") ->
+        normalize_bool(clean_params["enable_payouts"])
 
-          {:noreply,
-           socket
-           |> put_flash(:info, "Landlord registration submitted successfully!")
-           |> redirect(to: landlord_process_path(landlord))}
+      Map.has_key?(clean_params, "enable_direct_payouts") ->
+        normalize_bool(clean_params["enable_direct_payouts"])
 
-        {:error, changeset_or_reason} ->
-          # 1. Print exact error to terminal for easy debugging
-          IO.inspect(changeset_or_reason, label: "LANDLORD REGISTRATION ERROR")
-
-          error_msg =
-            case changeset_or_reason do
-              %Ecto.Changeset{} = cs -> changeset_error_messages(cs)
-              reason when is_binary(reason) -> reason
-              _ -> "Registration failed. Please check all fields."
-            end
-
-          # 2. Flash error on UI so submission doesn't fail silently
-          {:noreply,
-           socket
-           |> assign(:form_data, Map.drop(form_data, ["password", "password_confirmation"]))
-           |> assign(:registration_error, error_msg)
-           |> put_flash(:error, error_msg)}
-      end
-    else
-      {:noreply,
-       socket
-       |> assign(:form_data, Map.drop(form_data, ["password", "password_confirmation"]))
-       |> put_flash(:error, upload_error_message(upload_errors))}
+      true ->
+        false
     end
+
+  form_data =
+    socket.assigns.form_data
+    |> Map.merge(clean_params)
+    |> Map.merge(uploaded_urls)
+    |> Map.put("enable_payouts", enabled?)
+    |> Map.put("enable_direct_payouts", enabled?)
+
+  if upload_errors == [] do
+    case Accounts.complete_landlord_registration(invite, form_data) do
+      {:ok, landlord} ->
+        Accounts.mark_invite_as_used(invite)
+
+        {:noreply,
+         socket
+         |> put_flash(:info, "Landlord registration submitted successfully!")
+         |> redirect(to: landlord_process_path(landlord))}
+
+      {:error, changeset_or_reason} ->
+        # 1. Print exact error to terminal for easy debugging
+        IO.inspect(changeset_or_reason, label: "LANDLORD REGISTRATION ERROR")
+
+        error_msg =
+          case changeset_or_reason do
+            %Ecto.Changeset{} = cs -> changeset_error_messages(cs)
+            reason when is_binary(reason) -> reason
+            _ -> "Registration failed. Please check all fields."
+          end
+
+        # 2. Flash error on UI so submission doesn't fail silently
+        {:noreply,
+         socket
+         |> assign(:form_data, Map.drop(form_data, ["password", "password_confirmation"]))
+         |> assign(:registration_error, error_msg)
+         |> put_flash(:error, error_msg)}
+    end
+  else
+    {:noreply,
+     socket
+     |> assign(:form_data, Map.drop(form_data, ["password", "password_confirmation"]))
+     |> put_flash(:error, upload_error_message(upload_errors))}
   end
+end
+
+defp normalize_bool(val) when val in [true, "true", "on", "1"], do: true
+defp normalize_bool(_), do: false
 
   defp save_draft_from_params(params, socket) do
     case socket.assigns.invite do

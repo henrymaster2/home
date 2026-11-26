@@ -131,4 +131,16 @@ defmodule Home.Accounts.Landlord do
     |> validate_inclusion(:billing_status, @valid_statuses)
     |> validate_inclusion(:verification_status, @valid_statuses)
   end
+
+  # checks whether the landlord is verified
+  def approved_landlord?(user_id) when not is_nil(user_id) do
+    case Home.Repo.get_by(__MODULE__, user_id: user_id) do
+      %{verification_status: "approved"} -> true
+      _ -> false
+    end
+  end
+
+  def approved_landlord?(_), do: false
+
+  def approved_landlord?(_), do: false
 end
