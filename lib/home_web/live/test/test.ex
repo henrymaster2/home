@@ -27,8 +27,6 @@ defmodule HomeWeb.Text.Test do
        selected_unit_view: nil,
        booking_request: nil,
        show_exit_confirmation: false,
-       show_settings: false,
-       view: "main",
        active_carousel: %{},
        carousel_direction: %{},
        show_search: false,
@@ -298,12 +296,8 @@ defmodule HomeWeb.Text.Test do
      |> push_event("scroll_to_house", %{id: house_id})}
   end
 
-  def handle_event("toggle_settings", _, socket) do
-    {:noreply, assign(socket, show_settings: !socket.assigns.show_settings)}
-  end
-
-  def handle_event("set_view", %{"view" => view}, socket) do
-    {:noreply, assign(socket, view: view)}
+  def handle_event("go_settings", _params, socket) do
+    {:noreply, push_navigate(socket, to: "/settings")}
   end
 
   def handle_event("carousel_next", %{"house" => house_id}, socket) do
@@ -628,11 +622,7 @@ defmodule HomeWeb.Text.Test do
           if(@theme == "dark", do: "dark-theme", else: "")
         ]}
       >
-        <%= if @view == "main" do %>
-          {render_main(assigns)}
-        <% else %>
-          {render_help(assigns)}
-        <% end %>
+        {render_main(assigns)}
       </div>
     </Layouts.app>
     """
@@ -753,26 +743,26 @@ defmodule HomeWeb.Text.Test do
     <!-- Bottom Navigation -->
     <nav
       id="bottom-nav"
-      class="fixed bottom-4 left-1/2 z-80 flex w-[min(92vw,26rem)] -translate-x-1/2 items-center justify-around rounded-3xl px-4 py-3 shadow-2xl bottom-nav-glass"
+      class="property-bottom-nav fixed left-1/2 z-80 flex -translate-x-1/2 items-center justify-evenly rounded-3xl shadow-2xl bottom-nav-glass"
       aria-label="Primary navigation"
     >
       <button
         id="bottom-home-button"
         type="button"
         phx-click="show_feed"
-        class="bottom-nav-item flex min-w-12 flex-col items-center gap-0.5"
+        class="bottom-nav-item flex flex-1 flex-col items-center justify-center font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
         style="color: var(--color-text)"
         aria-label="Home"
       >
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="size-5">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
           <path d="M14.916 2.404a.75.75 0 0 1-.32 1.011l-.596.31V17a1 1 0 0 1-1 1h-2.26a.75.75 0 0 1-.75-.75v-3.5a.75.75 0 0 0-.75-.75H6.75a.75.75 0 0 0-.75.75v3.5a.75.75 0 0 1-.75.75h-3.5a.75.75 0 0 1 0-1.5H2V9.957a.75.75 0 0 1-.596-1.372L2 8.275V5.75a.75.75 0 0 1 1.5 0v1.745l10.404-5.41a.75.75 0 0 1 1.012.319ZM15.861 8.57a.75.75 0 0 1 .736-.025l1.999 1.04A.75.75 0 0 1 18 10.957V16.5h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1-.75-.75V9.21a.75.75 0 0 1 .361-.64Z" />
         </svg>
-        <span class="text-[8px] font-bold tracking-wider">HOME</span>
+        <span class="tracking-wide">HOME</span>
       </button>
       <button
         id="bottom-saved-button"
         type="button"
-        class="bottom-nav-item flex min-w-12 flex-col items-center gap-0.5"
+        class="bottom-nav-item flex flex-1 flex-col items-center justify-center font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
         style="color: var(--color-text)"
         aria-label="Saved"
       >
@@ -782,7 +772,6 @@ defmodule HomeWeb.Text.Test do
           viewBox="0 0 24 24"
           stroke-width="1.5"
           stroke="currentColor"
-          class="size-6"
         >
           <path
             stroke-linecap="round"
@@ -790,15 +779,15 @@ defmodule HomeWeb.Text.Test do
             d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z"
           />
         </svg>
-        <span class="text-[8px] font-bold tracking-wider">SAVED</span>
+        <span class="tracking-wide">SAVED</span>
       </button>
       <button
-        id="bottom-profile-button"
+        id="bottom-settings-button"
         type="button"
-        phx-click="toggle_settings"
-        class="bottom-nav-item flex min-w-12 flex-col items-center gap-0.5"
-        style="color: var(--color-text-dim)"
-        aria-label="Profile"
+        phx-click="go_settings"
+        class="bottom-nav-item flex flex-1 flex-col items-center justify-center font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        style="color: var(--color-text)"
+        aria-label="Settings"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -806,139 +795,17 @@ defmodule HomeWeb.Text.Test do
           viewBox="0 0 24 24"
           stroke-width="1.5"
           stroke="currentColor"
-          class="size-6"
         >
           <path
             stroke-linecap="round"
             stroke-linejoin="round"
-            d="M17.982 18.725A7.488 7.488 0 0 0 12 15.75a7.488 7.488 0 0 0-5.982 2.975m11.963 0a9 9 0 1 0-11.963 0m11.963 0A8.966 8.966 0 0 1 12 21a8.966 8.966 0 0 1-5.982-2.275M15 9.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
+            d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.827 2.37 2.37a1.724 1.724 0 001.065 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.827 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.827-2.37-2.37a1.724 1.724 0 00-1.065-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.827-3.31 2.37-2.37.996.608 2.296.07 2.573-1.065z"
           />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
         </svg>
-        <span class="text-[8px] font-bold tracking-wider">PROFILE</span>
-      </button>
-      <button
-        id="bottom-help-button"
-        type="button"
-        phx-click="set_view"
-        phx-value-view="help"
-        class="bottom-nav-item flex min-w-12 flex-col items-center gap-0.5"
-        style="color: var(--color-text-dim)"
-        aria-label="Help"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6">
-          <path
-            fill-rule="evenodd"
-            d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12Zm8.706-1.442c1.146-.573 2.437.463 2.126 1.706l-.709 2.836.042-.02a.75.75 0 0 1 .67 1.34l-.04.022c-1.147.573-2.438-.463-2.127-1.706l.71-2.836-.042.02a.75.75 0 1 1-.671-1.34l.041-.022ZM12 9a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Z"
-            clip-rule="evenodd"
-          />
-        </svg>
-        <span class="text-[8px] font-bold tracking-wider">HELP</span>
+        <span class="tracking-wide">SETTINGS</span>
       </button>
     </nav>
-    <!-- Settings Sheet -->
-    <%= if @show_settings do %>
-      <div
-        class="fixed inset-0 z-55 flex items-end justify-center p-0"
-        style="background: rgba(0,0,0,0.3); backdrop-filter: blur(4px);"
-        phx-click="toggle_settings"
-      >
-        <div
-          class="settings-sheet w-full max-w-md mx-auto max-h-[85vh] overflow-y-auto overscroll-contain rounded-t-3xl p-6 pb-24"
-          phx-click=""
-          style="background: var(--glass-bg-strong); border-top: 1px solid var(--glass-border); box-shadow: 0 -10px 40px rgba(0,0,0,0.3);"
-        >
-          <div
-            class="w-10 h-1 rounded-full mx-auto mb-6 opacity-30"
-            style="background: var(--color-text)"
-          >
-          </div>
-
-          <h3 class="text-lg font-bold font-mono mb-5 text-center" style="color: var(--color-text)">
-            Settings
-          </h3>
-
-          <div class="space-y-3">
-            <div
-              class="flex items-center justify-between p-4 rounded-2xl"
-              style="background: color-mix(in srgb, var(--color-bg) 80%, transparent);"
-            >
-              <div class="flex items-center gap-3">
-                <div
-                  class="w-9 h-9 rounded-xl flex items-center justify-center"
-                  style="background: color-mix(in srgb, var(--accent-1) 12%, transparent); color: var(--accent-1)"
-                >
-                  <%= if @theme == "dark" do %>
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"
-                      />
-                    </svg>
-                  <% else %>
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"
-                      />
-                    </svg>
-                  <% end %>
-                </div>
-                <span class="text-sm font-semibold" style="color: var(--color-text)">Dark Mode</span>
-              </div>
-
-              <button
-                phx-click="toggle_theme"
-                class="relative w-12 h-7 rounded-full transition-colors duration-300"
-                style={"background: #{if(@theme == "dark", do: "var(--accent-1)", else: "color-mix(in srgb, var(--color-text-dim) 30%, transparent)")}"}
-              >
-                <div class={"absolute top-0.5 w-6 h-6 rounded-full bg-white shadow-md transition-transform duration-300 #{if @theme == "dark", do: "translate-x-5", else: "translate-x-0.5"}"}>
-                </div>
-              </button>
-            </div>
-
-            <div
-              class="flex items-center justify-between p-4 rounded-2xl"
-              style="background: color-mix(in srgb, var(--color-bg) 80%, transparent);"
-            >
-              <div class="flex items-center gap-3">
-                <div
-                  class="w-9 h-9 rounded-xl flex items-center justify-center"
-                  style="background: color-mix(in srgb, var(--accent-2) 12%, transparent); color: var(--accent-2)"
-                >
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
-                    />
-                  </svg>
-                </div>
-
-                <span class="text-sm font-semibold" style="color: var(--color-text)">
-                  Notifications
-                </span>
-              </div>
-
-              <span class="text-xs font-mono opacity-40" style="color: var(--color-text-dim)">
-                Soon
-              </span>
-            </div>
-
-            <div
-              class="flex items-center justify-between p-4 rounded-2xl"
-              style="background: color-mix(in srgb, var(--color-bg) 80%, transparent);"
-            >
-              <span class="text-sm font-semibold" style="color: var(--color-text)">henry </span>
-            </div>
-          </div>
-        </div>
-      </div>
-    <% end %>
 
     <%= if @gallery_house_id do %>
       <% gallery_house = Enum.find(@houses, &(&1.id == @gallery_house_id)) %>
@@ -2364,10 +2231,36 @@ defmodule HomeWeb.Text.Test do
       }
       .house-section {
         height: 100vh;
+        height: 100dvh;
         width: 100%;
         scroll-snap-align: start;
         flex-shrink: 0;
         position: relative;
+      }
+      .property-bottom-nav {
+        bottom: max(0.75rem, env(safe-area-inset-bottom));
+        width: min(92vw, 24rem);
+        gap: clamp(0.125rem, 1vw, 0.25rem);
+        padding: clamp(0.375rem, 1.8vw, 0.5rem);
+      }
+      .property-bottom-nav .bottom-nav-item {
+        min-width: 0;
+        min-height: clamp(3rem, 9vw, 3.5rem);
+        gap: clamp(0.125rem, 1vw, 0.25rem);
+        padding: clamp(0.375rem, 1.4vw, 0.5rem) clamp(0.375rem, 2vw, 0.75rem);
+        border-radius: 1rem;
+        font-size: clamp(0.625rem, 2.6vw, 0.75rem);
+        line-height: 1;
+      }
+      .property-bottom-nav svg {
+        width: clamp(1.125rem, 5vw, 1.375rem);
+        height: clamp(1.125rem, 5vw, 1.375rem);
+        flex-shrink: 0;
+      }
+      .property-bottom-nav span {
+        font-size: inherit;
+        line-height: 1;
+        white-space: nowrap;
       }
       .top-tab-active {
         background: color-mix(in srgb, var(--accent-1) 15%, transparent);
@@ -2403,13 +2296,6 @@ defmodule HomeWeb.Text.Test do
       }
       .bottom-nav-item:active {
         transform: scale(0.92);
-      }
-      .settings-sheet {
-        animation: sheet-up 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      }
-      @keyframes sheet-up {
-        from { transform: translateY(100%); }
-        to { transform: translateY(0); }
       }
       .bg-blur-rich {
         filter: blur(8px) saturate(1.4) brightness(0.7);
@@ -2524,99 +2410,6 @@ defmodule HomeWeb.Text.Test do
         animation: room-copy-enter 350ms ease-out both;
       }
     </style>
-    """
-  end
-
-  def render_help(assigns) do
-    ~H"""
-    <div class="fixed inset-0 grid-bg pointer-events-none z-0"></div>
-
-    <div class={[
-      "fixed inset-0 pointer-events-none z-0",
-      if(@theme == "dark", do: "scanlines", else: "")
-    ]}>
-    </div>
-
-    <div class="fixed top-4 left-4 z-50 flex items-center gap-2" id="help-brand">
-      <span
-        class="w-2 h-2 rounded-full animate-pulse"
-        style="background: var(--accent-1); box-shadow: 0 0 10px var(--accent-1)"
-      >
-      </span>
-      <span class="text-sm font-bold font-mono tracking-[0.3em]" style="color: var(--color-text)">
-        HOME
-      </span>
-    </div>
-
-    <main
-      id="help-view"
-      class="relative z-10 min-h-screen flex items-center justify-center px-5 py-24"
-    >
-      <section class="glass-panel w-full max-w-2xl rounded-3xl p-6 md:p-8">
-        <div class="flex items-start justify-between gap-4 mb-6">
-          <div>
-            <p
-              class="text-xs font-mono uppercase tracking-[0.24em] mb-2"
-              style="color: var(--accent-1)"
-            >
-              Help
-            </p>
-
-            <h1
-              class="text-2xl md:text-4xl font-bold font-mono leading-tight"
-              style="color: var(--color-text)"
-            >
-              How HOME keeps property discovery private.
-            </h1>
-          </div>
-
-          <button
-            id="help-back-button"
-            phx-click="set_view"
-            phx-value-view="main"
-            class="shrink-0 rounded-full border px-4 py-2 text-xs font-bold transition-all hover:scale-[1.02] active:scale-95"
-            style="border-color: color-mix(in srgb, var(--accent-1) 35%, transparent); color: var(--accent-1)"
-          >
-            Back
-          </button>
-        </div>
-
-        <div class="grid gap-3 md:grid-cols-3">
-          <div
-            class="rounded-2xl border p-4"
-            style="border-color: var(--glass-border); background: color-mix(in srgb, var(--color-bg) 76%, transparent);"
-          >
-            <h2 class="text-sm font-bold font-mono mb-2" style="color: var(--color-text)">Unlock</h2>
-
-            <p class="text-xs leading-relaxed" style="color: var(--color-text-dim)">
-              Create an account to contact owners, save favorites, and request a viewing.
-            </p>
-          </div>
-
-          <div
-            class="rounded-2xl border p-4"
-            style="border-color: var(--glass-border); background: color-mix(in srgb, var(--color-bg) 76%, transparent);"
-          >
-            <h2 class="text-sm font-bold font-mono mb-2" style="color: var(--color-text)">Verify</h2>
-
-            <p class="text-xs leading-relaxed" style="color: var(--color-text-dim)">
-              Owners approve requests before exact addresses and direct contacts are shared.
-            </p>
-          </div>
-
-          <div
-            class="rounded-2xl border p-4"
-            style="border-color: var(--glass-border); background: color-mix(in srgb, var(--color-bg) 76%, transparent);"
-          >
-            <h2 class="text-sm font-bold font-mono mb-2" style="color: var(--color-text)">Save</h2>
-
-            <p class="text-xs leading-relaxed" style="color: var(--color-text-dim)">
-              Keep promising homes on your board and compare them when you are ready.
-            </p>
-          </div>
-        </div>
-      </section>
-    </main>
     """
   end
 end
