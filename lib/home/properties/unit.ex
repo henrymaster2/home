@@ -1,6 +1,7 @@
 defmodule Home.Properties.Unit do
   use Ecto.Schema
   import Ecto.Changeset
+  alias Home.Properties.UnitImage
 
   schema "units" do
     field :name, :string
@@ -12,10 +13,12 @@ defmodule Home.Properties.Unit do
     field :wifi, :boolean, default: false
     field :tv, :boolean, default: false
     field :music_system, :boolean, default: false
+    field :notes, :string
     field :status, :string, default: "Available"
     field :unavailable_until, :date
 
     belongs_to :property, Home.Properties.Property
+    has_many :unit_images, Home.Properties.UnitImage
 
     timestamps(type: :utc_datetime)
   end
@@ -30,6 +33,7 @@ defmodule Home.Properties.Unit do
     :wifi,
     :tv,
     :music_system,
+    :notes,
     :status,
     :unavailable_until,
     :property_id
@@ -40,6 +44,7 @@ defmodule Home.Properties.Unit do
     |> cast(attrs, @cast_fields)
     |> validate_required([:name, :purpose, :property_id])
     |> validate_inclusion(:purpose, ["airbnb", "rent", "buy"])
+    |> cast_assoc(:unit_images, with: &UnitImage.changeset/2)
     |> foreign_key_constraint(:property_id)
   end
 end

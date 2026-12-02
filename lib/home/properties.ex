@@ -10,7 +10,7 @@ defmodule Home.Properties do
   alias Home.Repo
 
   alias Home.Accounts.Scope
-  alias Home.Properties.{Property, PropertyImage, Unit}
+  alias Home.Properties.{Property, PropertyImage, Unit, UnitImage}
 
   # ============================================================================
   # PubSub Subscriptions & Broadcasts
@@ -59,7 +59,13 @@ defmodule Home.Properties do
     images_query =
       from(i in PropertyImage, order_by: [desc: i.is_cover, asc: i.position, asc: i.id])
 
-    units_query = from(u in Unit, order_by: [asc: u.inserted_at, asc: u.id])
+    unit_images_query = from(i in UnitImage, order_by: [asc: i.position, asc: i.id])
+
+    units_query =
+      from(u in Unit,
+        order_by: [asc: u.inserted_at, asc: u.id],
+        preload: [unit_images: ^unit_images_query]
+      )
 
     Property
     |> where([p], p.user_id == ^scope.user.id)
@@ -76,7 +82,13 @@ defmodule Home.Properties do
     images_query =
       from(i in PropertyImage, order_by: [desc: i.is_cover, asc: i.position, asc: i.id])
 
-    units_query = from(u in Unit, order_by: [asc: u.inserted_at, asc: u.id])
+    unit_images_query = from(i in UnitImage, order_by: [asc: i.position, asc: i.id])
+
+    units_query =
+      from(u in Unit,
+        order_by: [asc: u.inserted_at, asc: u.id],
+        preload: [unit_images: ^unit_images_query]
+      )
 
     Property
     |> where([p], p.id == ^id and p.user_id == ^scope.user.id)
@@ -244,8 +256,14 @@ defmodule Home.Properties do
     images_query =
       from(i in PropertyImage, order_by: [desc: i.is_cover, asc: i.position, asc: i.id])
 
+    unit_images_query = from(i in UnitImage, order_by: [asc: i.position, asc: i.id])
+
     units_query =
-      from(u in Unit, where: u.purpose == ^purpose, order_by: [asc: u.inserted_at, asc: u.id])
+      from(u in Unit,
+        where: u.purpose == ^purpose,
+        order_by: [asc: u.inserted_at, asc: u.id],
+        preload: [unit_images: ^unit_images_query]
+      )
 
     has_purpose_unit_subquery =
       from(u in Unit,
@@ -364,7 +382,7 @@ defmodule Home.Properties do
 
   @doc """
   Creates a unit inside a property and automatically updates the parent property's
-  availability ("Pending Units" -> "Available") once the first unit is added.
+  availability to "Available" once its first unit is added.
   """
   def create_unit(%Scope{} = scope, %Property{} = property, attrs) do
     true = property.user_id == scope.user.id
@@ -448,6 +466,73 @@ defmodule Home.Properties do
   end
 
   @doc """
+  Creates a unit image for a unit owned by the scoped landlord.
+  """
+  def create_unit_image(%Scope{} = scope, property_id, unit_id, attrs) do
+    with %Property{} = property <-
+           Repo.get_by(Property, id: property_id, user_id: scope.user.id),
+         %Unit{} = unit <- Repo.get_by(Unit, id: unit_id, property_id: property.id) do
+      changeset =
+        %UnitImage{}
+        |> UnitImage.changeset(attrs)
+        |> Ecto.Changeset.put_assoc(:unit, unit)
+
+      case Repo.insert(changeset) do
+        {:ok, image} ->
+          broadcast_property(scope, {:updated, preload_property(property)})
+          {:ok, image}
+
+        {:error, changeset} ->
+          {:error, changeset}
+      end
+    else
+      nil -> {:error, :not_found}
+    end
+  end
+
+  @doc """
+  Updates a unit image for a unit owned by the scoped landlord.
+  """
+  def update_unit_image(%Scope{} = scope, property_id, unit_id, image_id, attrs) do
+    with %Property{} = property <-
+           Repo.get_by(Property, id: property_id, user_id: scope.user.id),
+         %Unit{} = unit <- Repo.get_by(Unit, id: unit_id, property_id: property.id),
+         %UnitImage{} = image <- Repo.get_by(UnitImage, id: image_id, unit_id: unit.id) do
+      case image |> UnitImage.changeset(attrs) |> Repo.update() do
+        {:ok, image} ->
+          broadcast_property(scope, {:updated, preload_property(property)})
+          {:ok, image}
+
+        {:error, changeset} ->
+          {:error, changeset}
+      end
+    else
+      nil -> {:error, :not_found}
+    end
+  end
+
+  @doc """
+  Deletes a unit image for a unit owned by the scoped landlord.
+  """
+  def delete_unit_image(%Scope{} = scope, property_id, unit_id, image_id) do
+    with %Property{} = property <-
+           Repo.get_by(Property, id: property_id, user_id: scope.user.id),
+         %Unit{} = unit <- Repo.get_by(Unit, id: unit_id, property_id: property.id),
+         %UnitImage{} = image <- Repo.get_by(UnitImage, id: image_id, unit_id: unit.id) do
+      case Repo.delete(image) do
+        {:ok, image} ->
+          broadcast_property(scope, {:updated, preload_property(property)})
+          {:ok, image}
+
+        {:error, changeset} ->
+          {:error, changeset}
+      end
+    else
+      nil -> {:error, :not_found}
+    end
+  end
+
+  @doc """
   Returns an `%Ecto.Changeset{}` for tracking unit changes.
   """
   def change_unit(%Unit{} = unit, attrs \\ %{}) do
@@ -466,8 +551,8 @@ defmodule Home.Properties do
 
     new_status =
       cond do
-        property.listing_status == "Draft" -> "Draft"
         unit_count > 0 -> "Available"
+        property.listing_status == "Draft" -> "Draft"
         true -> "Pending Units"
       end
 
@@ -480,7 +565,13 @@ defmodule Home.Properties do
     images_query =
       from(i in PropertyImage, order_by: [desc: i.is_cover, asc: i.position, asc: i.id])
 
-    units_query = from(u in Unit, order_by: [asc: u.inserted_at, asc: u.id])
+    unit_images_query = from(i in UnitImage, order_by: [asc: i.position, asc: i.id])
+
+    units_query =
+      from(u in Unit,
+        order_by: [asc: u.inserted_at, asc: u.id],
+        preload: [unit_images: ^unit_images_query]
+      )
 
     Repo.preload(property, [property_images: images_query, units: units_query], force: true)
   end

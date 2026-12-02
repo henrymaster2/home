@@ -19,7 +19,6 @@ defmodule HomeWeb.Router do
 
   scope "/", HomeWeb do
     pipe_through :browser
-    live "/", Text.Test, :index
     # live "/admin", Admin.DashboardLive
     # live "/admin/property", Admin.PropertyLive
     # live "/admin/bookings", Admin.BookingsLive
@@ -85,6 +84,7 @@ defmodule HomeWeb.Router do
 
     live_session :current_user,
       on_mount: [{HomeWeb.UserAuth, :mount_current_scope}] do
+      live "/", Text.Test, :index
       live "/users/register", UserLive.Registration, :new
       live "/users/log-in", UserLive.Login, :new
       live "/users/log-in/:token", UserLive.Confirmation, :new

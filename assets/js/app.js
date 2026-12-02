@@ -28,8 +28,18 @@ import { HouseSlideshow } from "./hooks/house_slideshow"
 import { HouseCardCycle } from "./hooks/house_card_cycle"
 import { HouseFinder } from "./hooks/house_finder"
 import { OwnerKpiCarousel } from "./hooks/owner_kpi_carousel"
+import { UnitPhotoGallery } from "./hooks/unit_photo_gallery"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
+
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  navigator.serviceWorker
+    .register("/service-worker.js", { updateViaCache: "none" })
+    .then(registration => registration.update())
+    .catch(error => {
+      console.error("HOME service worker registration failed:", error)
+    })
+}
 
 // Combine existing colocated hooks with the custom HouseSlideshow hook
 const hooks = {
@@ -37,7 +47,8 @@ const hooks = {
   HouseSlideshow: HouseSlideshow,
   HouseCardCycle: HouseCardCycle,
   HouseFinder: HouseFinder,
-  OwnerKpiCarousel: OwnerKpiCarousel
+  OwnerKpiCarousel: OwnerKpiCarousel,
+  UnitPhotoGallery: UnitPhotoGallery
 }
 
 const liveSocket = new LiveSocket("/live", Socket, {

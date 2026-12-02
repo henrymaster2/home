@@ -2,6 +2,134 @@ const HouseFinder = {
   mounted() {
     this.init()
 
+    // HouseFinder is reused by several LiveViews. Only the public property
+    // browser owns this navigation state and its corresponding server events.
+    if (this.el.querySelector("#cinematic-scroll")) {
+      const savedState = this.readBrowseState()
+      const hadAppHistoryState = window.history.state?.homeFinder
+      let initialState = hadAppHistoryState
+        ? window.history.state
+        : savedState || { homeFinder: true, view: "feed", active_tab: "rent", search_query: "" }
+
+      if (!hadAppHistoryState) {
+        initialState = { ...initialState, rootBase: initialState.view === "feed" }
+      }
+
+      window.history.replaceState(initialState, "")
+      if (!window.history.state?.rootGuard && initialState.rootBase) {
+        window.history.pushState({ ...initialState, rootGuard: true }, "")
+      }
+      this.lastHistoryState = window.history.state
+      this.saveBrowseState(initialState)
+
+      // A LiveView socket starts with fresh assigns after a reload. Restore the
+      // last browser view into those assigns once the hook reconnects.
+      this.pushEvent("restore_ui_history", initialState)
+
+      this.onHistoryPop = event => {
+        const state = event.state?.homeFinder ? event.state : { homeFinder: true, view: "feed" }
+
+        if (this.allowAppExit) {
+          this.allowAppExit = false
+          this.lastHistoryState = state
+          return
+        }
+
+        if (
+          this.lastHistoryState?.rootGuard &&
+          state.homeFinder &&
+          state.view === "feed"
+        ) {
+          const guardState = {
+            ...state,
+            active_tab: this.lastHistoryState.active_tab || state.active_tab,
+            search_query: this.lastHistoryState.search_query ?? state.search_query ?? "",
+            rootGuard: true
+          }
+          window.history.pushState(guardState, "")
+          this.lastHistoryState = guardState
+          this.saveBrowseState(guardState)
+          this.pushEvent("confirm_app_exit", {})
+          return
+        }
+
+        this.lastHistoryState = state
+        this.saveBrowseState(state)
+        this.pushEvent("restore_ui_history", state)
+      }
+
+      window.addEventListener("popstate", this.onHistoryPop)
+
+      this.onOutsideSearchPointer = event => {
+        const searchControl = this.el.querySelector("#search-control")
+        const searchForm = this.el.querySelector("#property-search-form")
+
+        if (searchForm && searchControl && !searchControl.contains(event.target)) {
+          this.pushEvent("close_search", {})
+        }
+      }
+
+      document.addEventListener("pointerdown", this.onOutsideSearchPointer)
+
+      this.handleEvent("push_ui_history", state => {
+        const current = window.history.state
+        const { replace = false, ...viewState } = state
+        const next = {
+          homeFinder: true,
+          active_tab: current?.active_tab || "rent",
+          search_query: current?.search_query || "",
+          ...viewState
+        }
+        const unchanged = current?.homeFinder && Object.entries(next).every(([key, value]) => current[key] === value)
+
+        if (!unchanged) {
+          if (replace) window.history.replaceState(next, "")
+          else window.history.pushState(next, "")
+          this.lastHistoryState = next
+          this.saveBrowseState(next)
+        }
+      })
+
+      this.handleEvent("persist_ui_context", context => {
+        const next = { ...window.history.state, homeFinder: true, ...context }
+        window.history.replaceState(next, "")
+        this.lastHistoryState = next
+        this.saveBrowseState(next)
+      })
+
+      this.handleEvent("close_unit_history", () => {
+        if (window.history.state?.homeFinder && window.history.state.view === "unit") {
+          window.history.back()
+        }
+      })
+
+      this.handleEvent("leave_app_history", () => {
+        const leaveByHistory = () => {
+          this.allowAppExit = true
+          window.history.go(-2)
+        }
+
+        const isInstalledApp =
+          window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true
+
+        if (isInstalledApp) {
+          window.close()
+          window.setTimeout(() => {
+            if (!document.hidden) leaveByHistory()
+          }, 150)
+        } else {
+          leaveByHistory()
+        }
+      })
+
+      this.handleEvent("scroll_to_house", ({ id }) => {
+        requestAnimationFrame(() => {
+          const section = this.el.querySelector(`[data-house-id="${id}"]`)
+          section?.scrollIntoView({ behavior: "smooth", block: "start" })
+        })
+      })
+    }
+
     // -------------------------
     // Global theme
     // -------------------------
@@ -68,10 +196,31 @@ const HouseFinder = {
 
   destroyed() {
     this.cleanup()
+    if (this.onHistoryPop) window.removeEventListener("popstate", this.onHistoryPop)
+    if (this.onOutsideSearchPointer) {
+      document.removeEventListener("pointerdown", this.onOutsideSearchPointer)
+    }
   },
 
   applyTheme(theme) {
     document.documentElement.dataset.theme = theme
+  },
+
+  readBrowseState() {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("homeFinderBrowseState"))
+      return saved?.homeFinder ? saved : null
+    } catch (_error) {
+      return null
+    }
+  },
+
+  saveBrowseState(state) {
+    try {
+      sessionStorage.setItem("homeFinderBrowseState", JSON.stringify(state))
+    } catch (_error) {
+      // Browsing still works when session storage is unavailable.
+    }
   },
 
   init() {

@@ -1,5 +1,6 @@
 defmodule HomeWeb.Text.Test do
   use HomeWeb, :live_view
+  alias Home.Properties
 
   @tabs [
     %{id: "airbnb", label: "Airbnb"},
@@ -10,26 +11,28 @@ defmodule HomeWeb.Text.Test do
 
   @impl true
   def mount(_params, _session, socket) do
-    all = generate_houses()
     tab = "rent"
+    houses = list_houses(tab)
 
     {:ok,
      assign(socket,
        page_title: "HOME | Find your next home",
-       all_houses: all,
-       houses: filter(all, tab),
+       all_houses: houses,
+       houses: houses,
        tabs: @tabs,
        active_tab: tab,
-       theme: "dark",
+       theme: "light",
        show_modal: false,
        gallery_house_id: nil,
+       selected_unit_view: nil,
+       booking_request: nil,
+       show_exit_confirmation: false,
        show_settings: false,
        view: "main",
        active_carousel: %{},
        carousel_direction: %{},
        show_search: false,
        search_query: "",
-       current_scope: :home,
        # :feed (small cards) or :tiktok (snap scroll)
        view_mode: :feed,
        # Tracks active property when expanded
@@ -44,17 +47,40 @@ defmodule HomeWeb.Text.Test do
     {:noreply,
      socket
      |> assign(view_mode: :tiktok, selected_house_id: house_id)
+     |> push_event("push_ui_history", %{view: "house", house_id: house_id})
      |> push_event("scroll_to_house", %{id: house_id})}
   end
 
   @impl true
   def handle_event("show_feed", _params, socket) do
-    {:noreply, assign(socket, view_mode: :feed, selected_house_id: nil)}
+    {:noreply,
+     socket
+     |> assign(view_mode: :feed, selected_house_id: nil)
+     |> push_event("push_ui_history", %{view: "feed"})}
   end
 
   @impl true
   def handle_event("toggle_search", _params, socket) do
     {:noreply, assign(socket, show_search: !socket.assigns.show_search)}
+  end
+
+  def handle_event("close_search", _params, socket) do
+    {:noreply, assign(socket, :show_search, false)}
+  end
+
+  def handle_event("confirm_app_exit", _params, socket) do
+    {:noreply, assign(socket, :show_exit_confirmation, true)}
+  end
+
+  def handle_event("cancel_app_exit", _params, socket) do
+    {:noreply, assign(socket, :show_exit_confirmation, false)}
+  end
+
+  def handle_event("leave_app", _params, socket) do
+    {:noreply,
+     socket
+     |> assign(:show_exit_confirmation, false)
+     |> push_event("leave_app_history", %{})}
   end
 
   @impl true
@@ -63,7 +89,19 @@ defmodule HomeWeb.Text.Test do
   end
 
   def handle_event("set_tab", %{"tab" => tab}, socket) do
-    {:noreply, assign(socket, active_tab: tab, houses: filter(socket.assigns.all_houses, tab))}
+    houses = list_houses(tab)
+    query = socket.assigns.search_query
+
+    {:noreply,
+     socket
+     |> assign(
+       active_tab: tab,
+       all_houses: houses,
+       houses: search_houses(houses, query),
+       view_mode: :feed,
+       selected_house_id: nil
+     )
+     |> push_event("persist_ui_context", %{view: "feed", active_tab: tab, search_query: query})}
   end
 
   @impl true
@@ -88,11 +126,163 @@ defmodule HomeWeb.Text.Test do
   end
 
   def handle_event("open_modal", _, socket) do
-    {:noreply, assign(socket, show_modal: true)}
+    {:noreply, assign(socket, show_modal: true, booking_request: nil)}
   end
 
   def handle_event("close_modal", _, socket) do
-    {:noreply, assign(socket, show_modal: false)}
+    {:noreply, assign(socket, show_modal: false, booking_request: nil)}
+  end
+
+  @impl true
+  def handle_event("open_unit_view", %{"house_id" => house_id, "unit_id" => unit_id}, socket) do
+    with {house_id, ""} <- Integer.parse(house_id),
+         {unit_id, ""} <- Integer.parse(unit_id),
+         house <- Enum.find(socket.assigns.houses, &(&1.id == house_id)),
+         unit when not is_nil(unit) <- house && Enum.find(house.units, &(&1.id == unit_id)) do
+      replace_history? = not is_nil(socket.assigns.selected_unit_view)
+
+      {:noreply,
+       socket
+       |> assign(:selected_unit_view, %{house: house, unit: unit, image_index: 0})
+       |> push_event("push_ui_history", %{
+         view: "unit",
+         house_id: house_id,
+         unit_id: unit_id,
+         replace: replace_history?
+       })}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "Unit details could not be found.")}
+    end
+  end
+
+  @impl true
+  def handle_event("select_unit_photo", %{"index" => index}, socket) do
+    with {index, ""} <- Integer.parse(index),
+         %{unit: %{images: images}} = selected <- socket.assigns.selected_unit_view,
+         true <- index >= 0 and index < length(images) do
+      {:noreply, assign(socket, :selected_unit_view, Map.put(selected, :image_index, index))}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "Unit photo could not be found.")}
+    end
+  end
+
+  @impl true
+  def handle_event("close_unit_view", _params, socket) do
+    {:noreply,
+     socket
+     |> assign(:selected_unit_view, nil)
+     |> push_event("close_unit_history", %{})}
+  end
+
+  def handle_event("restore_ui_history", %{"view" => "feed"} = state, socket) do
+    socket = restore_browse_context(socket, state)
+    {:noreply, assign(socket, view_mode: :feed, selected_house_id: nil, selected_unit_view: nil)}
+  end
+
+  def handle_event(
+        "restore_ui_history",
+        %{"view" => "house", "house_id" => house_id} = state,
+        socket
+      ) do
+    socket = restore_browse_context(socket, state)
+
+    {:noreply,
+     socket
+     |> assign(view_mode: :tiktok, selected_house_id: house_id, selected_unit_view: nil)
+     |> push_event("scroll_to_house", %{id: house_id})}
+  end
+
+  def handle_event(
+        "restore_ui_history",
+        %{"view" => "unit", "house_id" => house_id, "unit_id" => unit_id} = state,
+        socket
+      ) do
+    socket = restore_browse_context(socket, state)
+    house = Enum.find(socket.assigns.houses, &(&1.id == house_id))
+    unit = house && Enum.find(house.units, &(&1.id == unit_id))
+
+    if unit do
+      {:noreply,
+       socket
+       |> assign(view_mode: :tiktok, selected_house_id: house_id)
+       |> assign(:selected_unit_view, %{house: house, unit: unit, image_index: 0})}
+    else
+      {:noreply, assign(socket, :selected_unit_view, nil)}
+    end
+  end
+
+  def handle_event("search", %{"query" => query}, socket) do
+    query = String.trim(query)
+
+    {:noreply,
+     socket
+     |> assign(
+       search_query: query,
+       houses: search_houses(socket.assigns.all_houses, query),
+       view_mode: :feed,
+       selected_house_id: nil
+     )
+     |> push_event("persist_ui_context", %{
+       view: "feed",
+       active_tab: socket.assigns.active_tab,
+       search_query: query
+     })}
+  end
+
+  def handle_event("clear_search", _params, socket) do
+    {:noreply,
+     socket
+     |> assign(search_query: "", houses: socket.assigns.all_houses)
+     |> push_event("persist_ui_context", %{
+       view: "feed",
+       active_tab: socket.assigns.active_tab,
+       search_query: ""
+     })}
+  end
+
+  defp restore_browse_context(socket, state) do
+    tab = state["active_tab"]
+    tab = if tab in ["airbnb", "rent", "buy"], do: tab, else: socket.assigns.active_tab
+    query = state["search_query"] || ""
+    all_houses = list_houses(tab)
+
+    assign(socket,
+      active_tab: tab,
+      search_query: query,
+      all_houses: all_houses,
+      houses: search_houses(all_houses, query)
+    )
+  end
+
+  defp search_houses(houses, query) when query in [nil, ""], do: houses
+
+  defp search_houses(houses, query) do
+    normalized_query = String.downcase(query)
+
+    Enum.filter(houses, fn house ->
+      searchable =
+        [house.address, house.city | Enum.map(house.units, & &1.name)]
+        |> Enum.join(" ")
+        |> String.downcase()
+
+      String.contains?(searchable, normalized_query)
+    end)
+  end
+
+  @impl true
+  def handle_event("book_unit", _params, socket) do
+    case socket.assigns.selected_unit_view do
+      %{house: house, unit: %{status: status} = unit} when status in ["available", "vacant"] ->
+        {:noreply,
+         assign(socket,
+           selected_unit_view: nil,
+           show_modal: true,
+           booking_request: %{house_name: house.address, unit_name: unit.name}
+         )}
+
+      _ ->
+        {:noreply, put_flash(socket, :error, "This unit is not currently available to book.")}
+    end
   end
 
   def handle_event("open_gallery", %{"house" => house_id}, socket) do
@@ -143,195 +333,231 @@ defmodule HomeWeb.Text.Test do
      )}
   end
 
-  defp filter(houses, "airbnb"), do: Enum.filter(houses, &(&1.type == "short_stay"))
-  defp filter(houses, "rent"), do: Enum.filter(houses, &(&1.type == "rent"))
-  defp filter(houses, "buy"), do: Enum.filter(houses, &(&1.type == "buy"))
-  defp filter(houses, "add"), do: houses
-  defp filter(houses, _), do: houses
+  defp list_houses(tab) when tab in ["airbnb", "rent", "buy"] do
+    tab
+    |> Properties.list_public_properties_by_tab()
+    |> Enum.map(fn property ->
+      units = Enum.map(property.units, &public_unit/1)
 
-  defp generate_houses do
-    [
+      rooms =
+        Enum.flat_map(property.units, fn unit ->
+          Enum.map(unit.unit_images, fn image ->
+            %{
+              name: image.label || unit.name,
+              image: image.image_url,
+              note: image.note || "",
+              unit_name: unit.name,
+              status: public_unit_status(unit.status)
+            }
+          end)
+        end)
+
+      property_cover =
+        property.cover_image_url ||
+          case Enum.find(property.property_images, & &1.is_cover) ||
+                 List.first(property.property_images) do
+            nil -> nil
+            image -> image.image_url
+          end
+
+      rooms =
+        case {rooms, property_cover} do
+          {[], nil} ->
+            [
+              %{
+                name: property.title,
+                image: "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=1200&q=80",
+                note: property.location,
+                unit_name: property.title,
+                status: nil
+              }
+            ]
+
+          {[], image_url} ->
+            [
+              %{
+                name: property.title,
+                image: image_url,
+                note: property.location,
+                unit_name: property.title,
+                status: nil
+              }
+            ]
+
+          {unit_rooms, image_url} when is_binary(image_url) ->
+            [
+              %{
+                name: property.title,
+                image: image_url,
+                note: property.location,
+                unit_name: property.title,
+                status: nil
+              }
+              | unit_rooms
+            ]
+
+          {unit_rooms, _} ->
+            unit_rooms
+        end
+
       %{
-        id: 1,
-        address: "The Glass Pavilion",
-        city: "Hudson Valley, NY",
-        beds: 4,
-        baths: 3,
-        sqft: 3200,
-        type: "rent",
-        rooms: [
-          %{
-            name: "Exterior",
-            image: "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=1200&q=80",
-            note:
-              "An architectural masterpiece blending seamlessly with its forested surroundings."
-          },
-          %{
-            name: "Living Room",
-            image: "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=1200&q=80",
-            note: "Floor-to-ceiling glass walls. Morning light floods the space at 7 AM."
-          },
-          %{
-            name: "Kitchen",
-            image: "https://images.unsplash.com/photo-1556911220-bff31c812dba?w=1200&q=80",
-            note: "Chef's kitchen with marble island and hidden wine cooler."
-          },
-          %{
-            name: "Master Suite",
-            image: "https://images.unsplash.com/photo-1616594039964-40891a909d99?w=1200&q=80",
-            note: "En-suite with rainfall shower and heated floors."
-          }
-        ]
-      },
-      %{
-        id: 2,
-        address: "Oceanfront Villa",
-        city: "Miami Beach, FL",
-        beds: 5,
-        baths: 4,
-        sqft: 4500,
-        type: "rent",
-        rooms: [
-          %{
-            name: "Pool Deck",
-            image: "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=1200&q=80",
-            note: "Infinity pool with direct ocean views. Automated lighting at sunset."
-          },
-          %{
-            name: "Kitchen",
-            image: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1200&q=80",
-            note: "Open-concept with double oven and smart faucet."
-          },
-          %{
-            name: "Home Office",
-            image: "https://images.unsplash.com/photo-1497366216548-37526070297c?w=1200&q=80",
-            note: "Soundproofed with gigabit fiber. Video-call ready."
-          }
-        ]
-      },
-      %{
-        id: 3,
-        address: "Cyber Loft",
-        city: "Austin, TX",
-        beds: 2,
-        baths: 2,
-        sqft: 1400,
-        type: "buy",
-        rooms: [
-          %{
-            name: "Living Area",
-            image: "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=1200&q=80",
-            note: "Vaulted ceilings with exposed beams and floating fireplace."
-          },
-          %{
-            name: "Kitchen",
-            image: "https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?w=1200&q=80",
-            note: "Quartz counters with built-in espresso nook."
-          },
-          %{
-            name: "Garage",
-            image: "https://images.unsplash.com/photo-1584622650111-993a426fbf0a?w=1200&q=80",
-            note: "EV-ready with 240V outlet. Fits two vehicles."
-          }
-        ]
-      },
-      %{
-        id: 4,
-        address: "Sky Penthouse",
-        city: "Seattle, WA",
-        beds: 3,
-        baths: 3,
-        sqft: 2800,
-        type: "buy",
-        rooms: [
-          %{
-            name: "Rooftop",
-            image: "https://images.unsplash.com/photo-1600585154526-990dced4db0d?w=1200&q=80",
-            note: "360° city views. Pre-wired for outdoor cinema."
-          },
-          %{
-            name: "Kitchen",
-            image: "https://images.unsplash.com/photo-1600047509807-ba8f99d2cdde?w=1200&q=80",
-            note: "Triple-basin sink with walk-in fridge."
-          },
-          %{
-            name: "Guest Suite",
-            image: "https://images.unsplash.com/photo-1600573472550-8090b5e0745e?w=1200&q=80",
-            note: "Private entrance with kitchenette and laundry."
-          }
-        ]
-      },
-      %{
-        id: 5,
-        address: "Cloud Studio",
-        city: "Denver, CO",
-        beds: 1,
-        baths: 1,
-        sqft: 650,
-        type: "rent",
-        rooms: [
-          %{
-            name: "Studio",
-            image: "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=1200&q=80",
-            note: "Modular furniture rails. Sleep mode to work mode in seconds."
-          }
-        ]
-      },
-      %{
-        id: 6,
-        address: "Electric Loft",
-        city: "Chicago, IL",
-        beds: 2,
-        baths: 2,
-        sqft: 1200,
-        type: "rent",
-        rooms: [
-          %{
-            name: "Balcony",
-            image: "https://images.unsplash.com/photo-1600573472592-401b489a3cdc?w=1200&q=80",
-            note: "South-facing with automated planters and herb garden."
-          }
-        ]
-      },
-      %{
-        id: 7,
-        address: "Binary House",
-        city: "Portland, OR",
-        beds: 3,
-        baths: 2,
-        sqft: 1800,
-        type: "invest",
-        rooms: [
-          %{
-            name: "Basement",
-            image: "https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?w=1200&q=80",
-            note: "Plumbed for second kitchen. Great ADU conversion."
-          }
-        ]
-      },
-      %{
-        id: 8,
-        address: "Warp Suite",
-        city: "Los Angeles, CA",
-        beds: 1,
-        baths: 1,
-        sqft: 550,
-        type: "short_stay",
-        rooms: [
-          %{
-            name: "Loft",
-            image: "https://images.unsplash.com/photo-1600607687644-c7171b42498f?w=1200&q=80",
-            note: "Instagram-famous spiral staircase. 4.9★ guest average."
-          }
-        ]
+        id: property.id,
+        address: property.title,
+        city: property.location,
+        unit_count: length(units),
+        available_unit_count: Enum.count(units, &(&1.status in ["available", "vacant"])),
+        type: tab,
+        rooms: rooms,
+        units: units
       }
-    ]
+    end)
+  end
+
+  defp list_houses(_tab), do: []
+
+  defp public_unit(unit) do
+    images =
+      Enum.map(unit.unit_images, fn image ->
+        %{url: image.image_url, label: image.label, note: image.note}
+      end)
+
+    %{
+      id: unit.id,
+      name: unit.name,
+      purpose: unit.purpose,
+      status: public_unit_status(unit.status),
+      unavailable_until: unit.unavailable_until,
+      notes: unit.notes,
+      night_price: unit.night_price,
+      day_price: unit.day_price,
+      monthly_price: unit.monthly_price,
+      sale_price: unit.sale_price,
+      wifi: unit.wifi,
+      tv: unit.tv,
+      music_system: unit.music_system,
+      images: images,
+      cover_image:
+        case images do
+          [%{url: url} | _] -> url
+          [] -> nil
+        end
+    }
+  end
+
+  defp public_unit_price(nil), do: "Not listed"
+  defp public_unit_price(amount), do: "KSh #{amount}"
+
+  defp unit_status_text_color(status, "dark") when status in ["available", "vacant"],
+    do: "#6ee7b7"
+
+  defp unit_status_text_color("occupied", "dark"), do: "#fda4af"
+  defp unit_status_text_color("unavailable", "dark"), do: "#fcd34d"
+  defp unit_status_text_color(_status, "dark"), do: "#cbd5e1"
+
+  defp unit_status_text_color(status, _theme) when status in ["available", "vacant"],
+    do: "#047857"
+
+  defp unit_status_text_color("occupied", _theme), do: "#be123c"
+  defp unit_status_text_color("unavailable", _theme), do: "#a16207"
+  defp unit_status_text_color(_status, _theme), do: "#334155"
+
+  defp public_unit_status(status) when is_binary(status), do: String.downcase(status)
+  defp public_unit_status(_status), do: "available"
+
+  defp unit_status_class(status) when status in ["available", "vacant"],
+    do: "bg-emerald-500/15 text-emerald-300"
+
+  defp unit_status_class("occupied"), do: "bg-rose-500/15 text-rose-300"
+  defp unit_status_class("unavailable"), do: "bg-amber-500/15 text-amber-300"
+  defp unit_status_class(_status), do: "bg-slate-500/15 text-slate-300"
+
+  def render_unit_cards(assigns) do
+    ~H"""
+    <div class="mb-4">
+      <div class="mb-2 flex items-center justify-between gap-3">
+        <h3 class="text-xs font-bold uppercase tracking-widest" style="color: var(--color-text)">
+          Units
+        </h3>
+        <span class="text-[10px] font-mono" style="color: var(--color-text-dim)">
+          {@available_unit_count} available
+        </span>
+      </div>
+
+      <div class={["space-y-3 overflow-y-auto pr-1", if(@compact, do: "max-h-28", else: "max-h-48")]}>
+        <%= for unit <- @units do %>
+          <button
+            id={"unit-card-#{@house_id}-#{unit.id}"}
+            type="button"
+            phx-click="open_unit_view"
+            phx-value-house_id={@house_id}
+            phx-value-unit_id={unit.id}
+            aria-label={"View unit #{unit.name}"}
+            class="grid w-full grid-cols-[64px_1fr] gap-3 rounded-xl p-3 text-left transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+            style="background: color-mix(in srgb, var(--color-text) 5%, transparent);"
+          >
+            <%= if unit.cover_image do %>
+              <img
+                src={unit.cover_image}
+                alt={unit.name}
+                class="h-16 w-16 rounded-lg object-cover"
+                loading="lazy"
+              />
+            <% else %>
+              <div class="flex h-16 w-16 items-center justify-center rounded-lg bg-white/5 text-xl opacity-60">
+                🏠
+              </div>
+            <% end %>
+
+            <div class="min-w-0">
+              <div class="flex items-start justify-between gap-2">
+                <h4 class="truncate text-sm font-bold" style="color: var(--color-text)">
+                  {unit.name}
+                </h4>
+                <span class={"shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase #{unit_status_class(unit.status)}"}>
+                  {unit.status}
+                </span>
+              </div>
+              <p
+                class="mt-0.5 text-[10px] uppercase tracking-wide"
+                style="color: var(--color-text-dim)"
+              >
+                {unit.purpose}
+                <%= if unit.images != [] do %>
+                  · {length(unit.images)} photos
+                <% end %>
+              </p>
+              <%= if unit.notes && String.trim(unit.notes) != "" do %>
+                <p
+                  class="mt-1 line-clamp-2 text-[10px] leading-relaxed"
+                  style="color: var(--color-text-dim)"
+                >
+                  {unit.notes}
+                </p>
+              <% end %>
+              <%= if unit.status == "unavailable" && unit.unavailable_until do %>
+                <p class="mt-1 text-[10px]" style="color: var(--color-text-dim)">
+                  Unavailable until {Date.to_iso8601(unit.unavailable_until)}
+                </p>
+              <% end %>
+            </div>
+          </button>
+        <% end %>
+      </div>
+    </div>
+    """
   end
 
   def render_small_cards(assigns) do
     ~H"""
     <div class="w-full max-w-5xl mx-auto px-4 pb-70 pt-6">
       <div class="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4">
+        <div :if={@houses == []} class="col-span-full py-16 text-center">
+          <.icon name="hero-magnifying-glass" class="mx-auto mb-3 h-8 w-8 opacity-60" />
+          <p class="text-sm font-semibold" style="color: var(--color-text)">No matching homes</p>
+          <p class="mt-1 text-xs" style="color: var(--color-text-dim)">
+            Try a different property, location, or unit name.
+          </p>
+        </div>
         <%= for house <- @houses do %>
           <% first_room = List.first(house.rooms) %>
           <div
@@ -349,7 +575,7 @@ defmodule HomeWeb.Text.Test do
               />
               <div class="absolute inset-0 bg-linear-to-t from-black/60 via-transparent to-transparent">
               </div>
-              
+
               <div
                 class="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold uppercase tracking-wider glass-panel border"
                 style="color: var(--accent-1); border-color: color-mix(in srgb, var(--accent-1) 30%, transparent);"
@@ -357,7 +583,7 @@ defmodule HomeWeb.Text.Test do
                 {house.type}
               </div>
             </div>
-            
+
             <div class="p-3 flex flex-col justify-between flex-1">
               <div>
                 <h3
@@ -366,7 +592,7 @@ defmodule HomeWeb.Text.Test do
                 >
                   {house.address}
                 </h3>
-                
+
                 <p
                   class="text-[10px] md:text-xs font-mono truncate"
                   style="color: var(--color-text-dim)"
@@ -374,13 +600,13 @@ defmodule HomeWeb.Text.Test do
                   {house.city}
                 </p>
               </div>
-              
+
               <div
                 class="flex items-center justify-between mt-3 pt-2 border-t text-[10px] font-mono"
                 style="border-color: color-mix(in srgb, var(--color-text-dim) 15%, transparent); color: var(--color-text-dim)"
               >
-                <span>{house.beds} BD • {house.baths} BA</span>
-                <span class="font-bold shimmer-text" style="color: var(--accent-1)">●●●●</span>
+                <span>{house.unit_count} units · {house.available_unit_count} available</span>
+                <span class="font-bold" style="color: var(--accent-1)">View units</span>
               </div>
             </div>
           </div>
@@ -427,8 +653,8 @@ defmodule HomeWeb.Text.Test do
           HOME
         </span>
       </div>
-      
-      <div class="relative flex w-full items-center gap-2">
+
+      <div id="search-control" class="relative flex w-full items-center gap-2">
         <div
           class="flex flex-1 items-center justify-center gap-1 rounded-full p-1 bottom-nav-glass shadow-xl"
           id="top-nav"
@@ -465,7 +691,12 @@ defmodule HomeWeb.Text.Test do
         <!-- SEARCH OVERLAY -->
         <%= if @show_search do %>
           <div class="absolute right-0 top-12 z-[100] w-[min(80vw,20rem)] rounded-2xl p-2 bottom-nav-glass shadow-2xl">
-            <div class="flex items-center gap-2">
+            <form
+              id="property-search-form"
+              phx-change="search"
+              phx-submit="search"
+              class="flex items-center gap-2"
+            >
               <svg
                 class="w-5 h-5 shrink-0"
                 fill="none"
@@ -482,19 +713,39 @@ defmodule HomeWeb.Text.Test do
               </svg>
               <input
                 type="text"
-                placeholder="Search..."
+                name="query"
+                placeholder="Search homes, locations, units..."
                 value={@search_query}
+                autocomplete="off"
+                phx-debounce="250"
                 class="w-full bg-transparent border-none outline-none text-sm"
                 style="color: var(--color-text)"
               />
+              <button type="submit" class="sr-only">Search</button>
               <button
-                phx-click="toggle_search"
-                class="shrink-0 text-xs"
+                :if={@search_query != ""}
+                type="button"
+                phx-click="clear_search"
+                class="shrink-0 rounded-full p-1 transition hover:bg-black/5"
                 style="color: var(--color-text-dim)"
+                aria-label="Clear search"
               >
-                ✕
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  class="h-4 w-4"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M6 18 18 6M6 6l12 12"
+                  />
+                </svg>
               </button>
-            </div>
+            </form>
           </div>
         <% end %>
       </div>
@@ -515,7 +766,8 @@ defmodule HomeWeb.Text.Test do
       >
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="size-5">
           <path d="M14.916 2.404a.75.75 0 0 1-.32 1.011l-.596.31V17a1 1 0 0 1-1 1h-2.26a.75.75 0 0 1-.75-.75v-3.5a.75.75 0 0 0-.75-.75H6.75a.75.75 0 0 0-.75.75v3.5a.75.75 0 0 1-.75.75h-3.5a.75.75 0 0 1 0-1.5H2V9.957a.75.75 0 0 1-.596-1.372L2 8.275V5.75a.75.75 0 0 1 1.5 0v1.745l10.404-5.41a.75.75 0 0 1 1.012.319ZM15.861 8.57a.75.75 0 0 1 .736-.025l1.999 1.04A.75.75 0 0 1 18 10.957V16.5h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1-.75-.75V9.21a.75.75 0 0 1 .361-.64Z" />
-        </svg> <span class="text-[8px] font-bold tracking-wider">HOME</span>
+        </svg>
+        <span class="text-[8px] font-bold tracking-wider">HOME</span>
       </button>
       <button
         id="bottom-saved-button"
@@ -537,7 +789,8 @@ defmodule HomeWeb.Text.Test do
             stroke-linejoin="round"
             d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z"
           />
-        </svg> <span class="text-[8px] font-bold tracking-wider">SAVED</span>
+        </svg>
+        <span class="text-[8px] font-bold tracking-wider">SAVED</span>
       </button>
       <button
         id="bottom-profile-button"
@@ -560,7 +813,8 @@ defmodule HomeWeb.Text.Test do
             stroke-linejoin="round"
             d="M17.982 18.725A7.488 7.488 0 0 0 12 15.75a7.488 7.488 0 0 0-5.982 2.975m11.963 0a9 9 0 1 0-11.963 0m11.963 0A8.966 8.966 0 0 1 12 21a8.966 8.966 0 0 1-5.982-2.275M15 9.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
           />
-        </svg> <span class="text-[8px] font-bold tracking-wider">PROFILE</span>
+        </svg>
+        <span class="text-[8px] font-bold tracking-wider">PROFILE</span>
       </button>
       <button
         id="bottom-help-button"
@@ -577,7 +831,8 @@ defmodule HomeWeb.Text.Test do
             d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12Zm8.706-1.442c1.146-.573 2.437.463 2.126 1.706l-.709 2.836.042-.02a.75.75 0 0 1 .67 1.34l-.04.022c-1.147.573-2.438-.463-2.127-1.706l.71-2.836-.042.02a.75.75 0 1 1-.671-1.34l.041-.022ZM12 9a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Z"
             clip-rule="evenodd"
           />
-        </svg> <span class="text-[8px] font-bold tracking-wider">HELP</span>
+        </svg>
+        <span class="text-[8px] font-bold tracking-wider">HELP</span>
       </button>
     </nav>
     <!-- Settings Sheet -->
@@ -597,11 +852,11 @@ defmodule HomeWeb.Text.Test do
             style="background: var(--color-text)"
           >
           </div>
-          
+
           <h3 class="text-lg font-bold font-mono mb-5 text-center" style="color: var(--color-text)">
             Settings
           </h3>
-          
+
           <div class="space-y-3">
             <div
               class="flex items-center justify-between p-4 rounded-2xl"
@@ -632,9 +887,9 @@ defmodule HomeWeb.Text.Test do
                     </svg>
                   <% end %>
                 </div>
-                 <span class="text-sm font-semibold" style="color: var(--color-text)">Dark Mode</span>
+                <span class="text-sm font-semibold" style="color: var(--color-text)">Dark Mode</span>
               </div>
-              
+
               <button
                 phx-click="toggle_theme"
                 class="relative w-12 h-7 rounded-full transition-colors duration-300"
@@ -644,7 +899,7 @@ defmodule HomeWeb.Text.Test do
                 </div>
               </button>
             </div>
-            
+
             <div
               class="flex items-center justify-between p-4 rounded-2xl"
               style="background: color-mix(in srgb, var(--color-bg) 80%, transparent);"
@@ -663,17 +918,17 @@ defmodule HomeWeb.Text.Test do
                     />
                   </svg>
                 </div>
-                
+
                 <span class="text-sm font-semibold" style="color: var(--color-text)">
                   Notifications
                 </span>
               </div>
-              
+
               <span class="text-xs font-mono opacity-40" style="color: var(--color-text-dim)">
                 Soon
               </span>
             </div>
-            
+
             <div
               class="flex items-center justify-between p-4 rounded-2xl"
               style="background: color-mix(in srgb, var(--color-bg) 80%, transparent);"
@@ -704,10 +959,10 @@ defmodule HomeWeb.Text.Test do
                 <h3 class="font-mono text-sm font-bold" style="color: var(--color-text)">
                   {gallery_house.address}
                 </h3>
-                
+
                 <p class="text-xs" style="color: var(--color-text-dim)">{gallery_house.city}</p>
               </div>
-              
+
               <button
                 id="close-gallery-button"
                 phx-click="close_gallery"
@@ -725,7 +980,7 @@ defmodule HomeWeb.Text.Test do
                 </svg>
               </button>
             </div>
-            
+
             <div
               id="gallery-images"
               class="h-full snap-y snap-mandatory overflow-y-auto scroll-smooth"
@@ -745,7 +1000,7 @@ defmodule HomeWeb.Text.Test do
                     >
                       {room.name}
                     </p>
-                    
+
                     <p class="text-sm leading-relaxed" style="color: var(--color-text)">
                       {room.note}
                     </p>
@@ -756,6 +1011,488 @@ defmodule HomeWeb.Text.Test do
           </div>
         </div>
       <% end %>
+    <% end %>
+    <%= if @selected_unit_view do %>
+      <% selected_house = @selected_unit_view.house %>
+      <% selected_unit = @selected_unit_view.unit %>
+      <% can_book = selected_unit.status in ["available", "vacant"] %>
+      <% amenities =
+        Enum.filter(
+          [
+            {"Wi-Fi", "hero-wifi", selected_unit.wifi},
+            {"Television", "hero-tv", selected_unit.tv},
+            {"Music system", "hero-musical-note", selected_unit.music_system}
+          ],
+          fn {_label, _icon, included?} -> included? end
+        ) %>
+      <div
+        id="unit-detail-overlay"
+        class="fixed inset-0 z-80 flex items-center justify-center p-2 md:p-4"
+        style={
+          if @theme == "dark",
+            do: "background: rgba(0,0,0,0.72); backdrop-filter: blur(14px);",
+            else: "background: rgba(15,23,42,0.28); backdrop-filter: blur(6px);"
+        }
+        phx-click="close_unit_view"
+      >
+        <div
+          id="unit-detail-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label={"Details for #{selected_unit.name}"}
+          class="glass-panel flex h-[100dvh] max-h-[100dvh] w-full max-w-6xl flex-col overflow-hidden rounded-none border shadow-2xl md:h-[94dvh] md:max-h-[94dvh] md:rounded-3xl"
+          style={
+            if @theme == "dark",
+              do: "--color-text: #f8fafc; --color-text-dim: #cbd5e1;",
+              else: "--color-text: #171717; --color-text-dim: #404040;"
+          }
+          phx-click=""
+        >
+          <header
+            class="flex shrink-0 items-center justify-between gap-3 border-b p-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:gap-4 md:p-5"
+            style="border-color: var(--glass-border)"
+          >
+            <div class="flex min-w-0 items-center gap-3">
+              <span
+                class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border"
+                style="border-color: color-mix(in srgb, var(--accent-1) 28%, transparent); background: color-mix(in srgb, var(--accent-1) 12%, transparent); color: var(--accent-1);"
+              >
+                <.icon name="hero-home-modern" class="h-5 w-5" />
+              </span>
+              <div class="min-w-0">
+                <p
+                  class="mb-0.5 text-[9px] font-bold uppercase tracking-[0.2em]"
+                  style="color: var(--accent-1)"
+                >
+                  Apartment
+                </p>
+                <h2
+                  class="truncate text-xl font-extrabold leading-tight tracking-tight md:text-2xl"
+                  style="color: var(--color-text)"
+                >
+                  {selected_unit.name}
+                </h2>
+                <p class="mt-1 truncate text-[11px]" style="color: var(--color-text-dim)">
+                  {selected_house.address} · {selected_house.city}
+                </p>
+              </div>
+            </div>
+            <div class="flex shrink-0 items-center gap-3">
+              <span
+                class={"rounded-full px-3 py-1 text-xs font-semibold capitalize #{unit_status_class(selected_unit.status)}"}
+                style={"color: #{unit_status_text_color(selected_unit.status, @theme)}"}
+              >
+                {selected_unit.status}
+              </span>
+              <button
+                id="close-unit-detail"
+                type="button"
+                phx-click="close_unit_view"
+                class="flex h-10 w-10 items-center justify-center rounded-full border transition hover:scale-105"
+                style="border-color: var(--glass-border); color: var(--color-text)"
+                aria-label="Close unit details"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  class="h-5 w-5"
+                  aria-hidden="true"
+                >
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </div>
+          </header>
+
+          <div
+            id="unit-detail-content"
+            class="min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
+          >
+            <section class="p-3 md:p-6">
+              <div
+                id={"unit-featured-photo-#{selected_unit.id}"}
+                phx-hook="UnitPhotoGallery"
+                data-selected-index={@selected_unit_view.image_index}
+                class="relative flex h-[38dvh] min-h-56 max-h-[46dvh] snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-2xl bg-black/20 touch-pan-x md:h-[42dvh] md:max-h-[48dvh] md:rounded-3xl"
+                style="scrollbar-width: none; scroll-behavior: smooth;"
+              >
+                <%= if selected_unit.images == [] do %>
+                  <div
+                    class="flex h-full w-full shrink-0 snap-center items-center justify-center px-6 text-center text-sm"
+                    style="color: var(--color-text-dim)"
+                  >
+                    <div>
+                      <.icon name="hero-home-modern" class="mb-3 h-10 w-10" />
+                      <p>No photos have been added for this unit yet.</p>
+                    </div>
+                  </div>
+                <% else %>
+                  <%= for {image, index} <- Enum.with_index(selected_unit.images) do %>
+                    <div class="relative flex h-full w-full shrink-0 snap-center items-center justify-center">
+                      <img
+                        src={image.url}
+                        alt={image.label || selected_unit.name}
+                        class="h-full w-full object-cover"
+                        loading={if index == 0, do: "eager", else: "lazy"}
+                      />
+                      <span
+                        class="absolute right-4 top-4 rounded-full px-3 py-1 text-xs font-semibold"
+                        style="background: rgba(0,0,0,0.68); color: white;"
+                      >
+                        {index + 1} / {length(selected_unit.images)}
+                      </span>
+                      <div
+                        id={
+                          if index == @selected_unit_view.image_index,
+                            do: "unit-photo-note",
+                            else: nil
+                        }
+                        class="absolute bottom-3 left-3 right-3 rounded-2xl border border-white/15 bg-black/65 p-3 shadow-2xl backdrop-blur-md md:bottom-5 md:left-5 md:right-5 md:p-4"
+                      >
+                        <p
+                          class="mb-1 text-[10px] font-bold uppercase tracking-widest"
+                          style="color: var(--accent-1)"
+                        >
+                          {if image.label && String.trim(image.label) != "",
+                            do: image.label,
+                            else: selected_unit.name}
+                        </p>
+                        <p class="line-clamp-3 text-xs leading-relaxed text-white md:text-sm">
+                          {if image.note && String.trim(image.note) != "",
+                            do: image.note,
+                            else: "No notes have been added for this photo."}
+                        </p>
+                      </div>
+                    </div>
+                  <% end %>
+                <% end %>
+              </div>
+
+              <%= if length(selected_unit.images) > 1 do %>
+                <div
+                  id={"unit-photo-chooser-#{selected_unit.id}"}
+                  role="group"
+                  aria-label="Choose a unit photo"
+                  class="mt-2 flex gap-1.5 overflow-x-auto overscroll-x-contain pb-2 touch-pan-x"
+                  style="scrollbar-width: thin; scrollbar-color: var(--accent-1) transparent;"
+                >
+                  <%= for {image, index} <- Enum.with_index(selected_unit.images) do %>
+                    <button
+                      id={"select-unit-photo-#{selected_unit.id}-#{index}"}
+                      type="button"
+                      phx-click="select_unit_photo"
+                      phx-value-index={index}
+                      aria-label={"Show #{image.label || "unit photo"}"}
+                      aria-pressed={index == @selected_unit_view.image_index}
+                      class="relative h-10 w-14 shrink-0 overflow-hidden rounded-lg border-2 transition hover:opacity-100 md:h-12 md:w-16"
+                      style={
+                        if index == @selected_unit_view.image_index,
+                          do: "border-color: var(--accent-1); opacity: 1;",
+                          else: "border-color: var(--glass-border); opacity: 0.62;"
+                      }
+                    >
+                      <img src={image.url} alt="" class="h-full w-full object-cover" loading="lazy" />
+                    </button>
+                  <% end %>
+                </div>
+              <% end %>
+
+              <%= if length(selected_house.units) > 1 do %>
+                <nav
+                  id="unit-detail-selector"
+                  aria-label="Choose another unit"
+                  class="mt-4 border-t px-1 py-3 md:px-0"
+                  style="border-color: var(--glass-border)"
+                >
+                  <p
+                    class="mb-2 text-[10px] font-bold uppercase tracking-widest"
+                    style="color: var(--color-text-dim)"
+                  >
+                    Units in this property
+                  </p>
+                  <div class="flex gap-2 overflow-x-auto overscroll-x-contain pb-1 touch-pan-x">
+                    <%= for unit <- selected_house.units do %>
+                      <button
+                        id={"switch-unit-#{unit.id}"}
+                        type="button"
+                        phx-click="open_unit_view"
+                        phx-value-house_id={selected_house.id}
+                        phx-value-unit_id={unit.id}
+                        aria-pressed={unit.id == selected_unit.id}
+                        class="flex min-w-40 shrink-0 items-center gap-2 rounded-xl border p-2 text-left transition hover:bg-white/10"
+                        style={
+                          if unit.id == selected_unit.id,
+                            do:
+                              "border-color: var(--accent-1); background: color-mix(in srgb, var(--accent-1) 10%, transparent);",
+                            else: "border-color: var(--glass-border);"
+                        }
+                      >
+                        <%= if unit.cover_image do %>
+                          <img
+                            src={unit.cover_image}
+                            alt=""
+                            class="h-10 w-10 shrink-0 rounded-lg object-cover"
+                            loading="lazy"
+                          />
+                        <% else %>
+                          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/5">
+                            <.icon name="hero-home" class="h-5 w-5" />
+                          </span>
+                        <% end %>
+                        <span class="min-w-0">
+                          <span
+                            class="block truncate text-xs font-semibold"
+                            style="color: var(--color-text)"
+                          >
+                            {unit.name}
+                          </span>
+                          <span
+                            class="block truncate text-[10px] capitalize"
+                            style={"color: #{unit_status_text_color(unit.status, @theme)}"}
+                          >
+                            {unit.status}
+                          </span>
+                        </span>
+                      </button>
+                    <% end %>
+                  </div>
+                </nav>
+              <% end %>
+            </section>
+
+            <section
+              class="border-t px-4 py-5 md:px-7 md:py-6"
+              style="border-color: var(--glass-border)"
+            >
+              <div class="grid grid-cols-1 gap-4">
+                <div
+                  class="order-2 rounded-2xl border p-4 md:p-5"
+                  style="border-color: var(--glass-border); background: color-mix(in srgb, var(--accent-1) 3%, transparent);"
+                >
+                  <h3
+                    class="mb-3 text-xs font-bold uppercase tracking-widest"
+                    style="color: var(--accent-1)"
+                  >
+                    About this unit
+                  </h3>
+                  <p
+                    class="whitespace-pre-line text-sm leading-relaxed"
+                    style="color: var(--color-text)"
+                  >
+                    {if(selected_unit.notes && String.trim(selected_unit.notes) != "",
+                      do: selected_unit.notes,
+                      else: "No additional notes for this unit."
+                    )}
+                  </p>
+
+                  <div class="mt-6">
+                    <h4
+                      class="mb-3 text-xs font-bold uppercase tracking-widest"
+                      style="color: var(--color-text-dim)"
+                    >
+                      Amenities
+                    </h4>
+                    <%= if amenities == [] do %>
+                      <p class="text-sm" style="color: var(--color-text-dim)">
+                        No amenities listed for this unit.
+                      </p>
+                    <% else %>
+                      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                        <%= for {label, icon, _included?} <- amenities do %>
+                          <div
+                            class="flex min-h-20 flex-col items-center justify-center gap-2 rounded-2xl border p-3 text-center transition hover:-translate-y-0.5"
+                            style="border-color: var(--glass-border); background: color-mix(in srgb, var(--accent-1) 6%, transparent);"
+                          >
+                            <span
+                              class="flex h-9 w-9 items-center justify-center rounded-xl"
+                              style="background: color-mix(in srgb, var(--accent-1) 15%, transparent); color: var(--accent-1);"
+                            >
+                              <.icon name={icon} class="h-5 w-5" />
+                            </span>
+                            <span
+                              class="text-xs font-semibold"
+                              style="color: var(--color-text)"
+                            >
+                              {label}
+                            </span>
+                          </div>
+                        <% end %>
+                      </div>
+                    <% end %>
+                  </div>
+                </div>
+
+                <div
+                  class="order-1 rounded-2xl border p-4 md:p-5"
+                  style="border-color: var(--glass-border); background: color-mix(in srgb, var(--accent-1) 3%, transparent);"
+                >
+                  <h3
+                    class="mb-3 text-xs font-bold uppercase tracking-widest"
+                    style="color: var(--accent-1)"
+                  >
+                    Listing details
+                  </h3>
+                  <div class="grid grid-cols-2 gap-3">
+                    <div
+                      class="rounded-2xl border p-3 md:p-4"
+                      style="border-color: var(--glass-border); background: rgba(148,163,184,0.045);"
+                    >
+                      <div class="mb-2 flex items-center gap-2">
+                        <span style="color: var(--accent-1)">
+                          <.icon name="hero-home-modern" class="h-5 w-5" />
+                        </span>
+                        <span
+                          class="text-xs font-semibold"
+                          style="color: var(--color-text-dim)"
+                        >
+                          Listing type
+                        </span>
+                      </div>
+                      <p
+                        class="text-sm font-bold capitalize"
+                        style="color: var(--color-text)"
+                      >
+                        {selected_unit.purpose}
+                      </p>
+                    </div>
+                    <div
+                      class="rounded-2xl border p-3 md:p-4"
+                      style="border-color: var(--glass-border); background: rgba(148,163,184,0.045);"
+                    >
+                      <div class="mb-2 flex items-center gap-2">
+                        <span style={"color: #{unit_status_text_color(selected_unit.status, @theme)}"}>
+                          <.icon name="hero-check-circle" class="h-5 w-5" />
+                        </span>
+                        <span
+                          class="text-xs font-semibold"
+                          style="color: var(--color-text-dim)"
+                        >
+                          Availability
+                        </span>
+                      </div>
+                      <p
+                        class="text-sm font-bold capitalize"
+                        style={"color: #{unit_status_text_color(selected_unit.status, @theme)}"}
+                      >
+                        {selected_unit.status}
+                      </p>
+                      <p
+                        :if={selected_unit.unavailable_until}
+                        class="mt-1 text-xs"
+                        style="color: var(--color-text-dim)"
+                      >
+                        Until {Date.to_iso8601(selected_unit.unavailable_until)}
+                      </p>
+                    </div>
+
+                    <%= case selected_unit.purpose do %>
+                      <% "airbnb" -> %>
+                        <div
+                          class="rounded-2xl border p-3 md:p-4"
+                          style="border-color: var(--glass-border); background: rgba(148,163,184,0.045);"
+                        >
+                          <div class="mb-2 flex items-center gap-2">
+                            <span style="color: var(--accent-1)">
+                              <.icon name="hero-moon" class="h-5 w-5" />
+                            </span>
+                            <span
+                              class="text-xs font-semibold"
+                              style="color: var(--color-text-dim)"
+                            >
+                              Per night
+                            </span>
+                          </div>
+                          <p class="text-sm font-bold" style="color: var(--color-text)">
+                            {public_unit_price(selected_unit.night_price)}
+                          </p>
+                        </div>
+                        <div
+                          class="rounded-2xl border p-3 md:p-4"
+                          style="border-color: var(--glass-border); background: rgba(148,163,184,0.045);"
+                        >
+                          <div class="mb-2 flex items-center gap-2">
+                            <span style="color: var(--accent-1)">
+                              <.icon name="hero-sun" class="h-5 w-5" />
+                            </span>
+                            <span
+                              class="text-xs font-semibold"
+                              style="color: var(--color-text-dim)"
+                            >
+                              Per day
+                            </span>
+                          </div>
+                          <p class="text-sm font-bold" style="color: var(--color-text)">
+                            {public_unit_price(selected_unit.day_price)}
+                          </p>
+                        </div>
+                      <% "buy" -> %>
+                        <div
+                          class="rounded-2xl border p-3 md:p-4"
+                          style="border-color: var(--glass-border); background: rgba(148,163,184,0.045);"
+                        >
+                          <div class="mb-2 flex items-center gap-2">
+                            <span style="color: var(--accent-1)">
+                              <.icon name="hero-banknotes" class="h-5 w-5" />
+                            </span>
+                            <span
+                              class="text-xs font-semibold"
+                              style="color: var(--color-text-dim)"
+                            >
+                              Sale price
+                            </span>
+                          </div>
+                          <p class="text-sm font-bold" style="color: var(--color-text)">
+                            {public_unit_price(selected_unit.sale_price)}
+                          </p>
+                        </div>
+                      <% "rent" -> %>
+                        <div
+                          class="rounded-2xl border p-3 md:p-4"
+                          style="border-color: var(--glass-border); background: rgba(148,163,184,0.045);"
+                        >
+                          <div class="mb-2 flex items-center gap-2">
+                            <span style="color: var(--accent-1)">
+                              <.icon name="hero-banknotes" class="h-5 w-5" />
+                            </span>
+                            <span
+                              class="text-xs font-semibold"
+                              style="color: var(--color-text-dim)"
+                            >
+                              Monthly rent
+                            </span>
+                          </div>
+                          <p class="text-sm font-bold" style="color: var(--color-text)">
+                            {public_unit_price(selected_unit.monthly_price)}
+                          </p>
+                        </div>
+                      <% _ -> %>
+                    <% end %>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <footer
+            class="shrink-0 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:p-4"
+            style="border-color: var(--glass-border)"
+          >
+            <button
+              id="book-unit-button"
+              type="button"
+              phx-click="book_unit"
+              disabled={!can_book}
+              class="w-full rounded-xl px-6 py-3.5 text-sm font-bold text-white transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+              style="background: linear-gradient(135deg, var(--accent-1), var(--accent-2));"
+            >
+              Request to Book
+            </button>
+          </footer>
+        </div>
+      </div>
     <% end %>
     <!-- Signup Modal -->
     <%= if @show_modal do %>
@@ -802,14 +1539,20 @@ defmodule HomeWeb.Text.Test do
                 />
               </svg>
             </div>
-            
-            <h2 class="text-2xl font-bold font-mono" style="color: var(--color-text)">Join HOME</h2>
-            
+
+            <h2 class="text-2xl font-bold font-mono" style="color: var(--color-text)">
+              {if @booking_request, do: "Continue booking", else: "Join HOME"}
+            </h2>
+
             <p class="text-sm mt-1" style="color: var(--color-text-dim)">
-              Unlock prices & talk to owners.
+              <%= if @booking_request do %>
+                Create an account to continue requesting {@booking_request.unit_name} at {@booking_request.house_name}.
+              <% else %>
+                Create a free account to contact owners and save your favorite homes.
+              <% end %>
             </p>
           </div>
-          
+
           <div class="space-y-3">
             <button
               class="w-full py-3 px-4 rounded-xl font-medium text-sm flex items-center justify-center gap-3 transition-all hover:scale-[1.02] active:scale-95 border"
@@ -842,10 +1585,67 @@ defmodule HomeWeb.Text.Test do
               Continue with Apple
             </button>
           </div>
-          
+
           <p class="text-center text-xs mt-5 opacity-30" style="color: var(--color-text-dim)">
             Join 2,400 hunters. No email forms.
           </p>
+        </div>
+      </div>
+    <% end %>
+    <%= if @show_exit_confirmation do %>
+      <div
+        id="exit-app-confirmation"
+        class="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm"
+        phx-click="cancel_app_exit"
+      >
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="exit-app-title"
+          class="glass-panel w-full max-w-sm rounded-3xl border p-6 shadow-2xl"
+          phx-click=""
+          style="color: var(--color-text)"
+        >
+          <div class="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-600">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              class="h-6 w-6"
+              aria-hidden="true"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M10 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4M14 4h6m0 0v6m0-6L10 14"
+              />
+            </svg>
+          </div>
+          <h2 id="exit-app-title" class="text-lg font-bold">Close HOME?</h2>
+          <p class="mt-2 text-sm leading-relaxed" style="color: var(--color-text-dim)">
+            Do you want to close the app, or keep browsing?
+          </p>
+          <div class="mt-6 grid grid-cols-2 gap-3">
+            <button
+              id="cancel-exit-app"
+              type="button"
+              phx-click="cancel_app_exit"
+              class="rounded-xl border px-4 py-3 text-sm font-semibold transition hover:bg-black/5"
+              style="border-color: var(--glass-border)"
+            >
+              Cancel
+            </button>
+            <button
+              id="confirm-exit-app"
+              type="button"
+              phx-click="leave_app"
+              class="rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+            >
+              Close app
+            </button>
+          </div>
         </div>
       </div>
     <% end %>
@@ -864,19 +1664,19 @@ defmodule HomeWeb.Text.Test do
         data-index="0"
       >
         <div class="hero-grid-floor absolute bottom-0 left-0 right-0 h-1/2 pointer-events-none"></div>
-        
+
         <div class="absolute inset-0 pointer-events-none overflow-hidden">
           <div class="particle" style="left:10%;top:20%;animation-delay:0s"></div>
-          
+
           <div class="particle" style="left:30%;top:60%;animation-delay:1.2s"></div>
-          
+
           <div class="particle" style="left:70%;top:30%;animation-delay:2.5s"></div>
-          
+
           <div class="particle" style="left:85%;top:70%;animation-delay:0.8s"></div>
-          
+
           <div class="particle" style="left:50%;top:15%;animation-delay:3.1s"></div>
         </div>
-        
+
         <div class="relative z-10 w-full max-w-5xl mx-auto px-6 flex flex-col items-center">
           <div class="hologram-frame w-full max-w-3xl aspect-video relative mb-8" id="hero-hologram">
             <div class="hologram-screen absolute inset-0 overflow-hidden rounded-2xl">
@@ -902,10 +1702,10 @@ defmodule HomeWeb.Text.Test do
               />
               <div class="absolute inset-0 bg-linear-to-t from-black/70 via-transparent to-black/30">
               </div>
-              
+
               <div class="hologram-scanline absolute inset-0 pointer-events-none"></div>
             </div>
-            
+
             <div class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 z-10">
               <div
                 class="location-pill glass-panel px-3 py-1 rounded-full text-[10px] md:text-xs font-mono font-bold tracking-widest mb-4 flex items-center gap-2 border"
@@ -918,14 +1718,14 @@ defmodule HomeWeb.Text.Test do
                 </span>
                 DETECTED: NAIROBI, KENYA
               </div>
-              
+
               <h1
                 class="text-3xl md:text-6xl font-bold font-mono mb-3 leading-tight"
                 style="color: var(--color-text); text-shadow: 0 0 40px color-mix(in srgb, var(--accent-1) 20%, transparent);"
               >
                 In Nairobi,<br />we got you covered.
               </h1>
-              
+
               <p
                 class="text-sm md:text-lg font-mono tracking-wide"
                 style="color: var(--color-text-dim)"
@@ -933,20 +1733,20 @@ defmodule HomeWeb.Text.Test do
                 Rentals • Airbnb • Investment Properties
               </p>
             </div>
-            
+
             <div
               class="absolute -inset-1 rounded-2xl pointer-events-none"
               style="background: linear-gradient(45deg, var(--accent-1), transparent, var(--accent-2)); opacity: 0.3; filter: blur(12px);"
             >
             </div>
-            
+
             <div
               class="absolute inset-0 rounded-2xl border pointer-events-none"
               style="border-color: color-mix(in srgb, var(--accent-1) 20%, transparent);"
             >
             </div>
           </div>
-          
+
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 w-full max-w-3xl mb-8">
             <div class="glass-panel rounded-xl p-4 flex items-start gap-3 hover:scale-[1.02] transition-transform cursor-default">
               <div
@@ -967,18 +1767,18 @@ defmodule HomeWeb.Text.Test do
                   />
                 </svg>
               </div>
-              
+
               <div>
                 <h3 class="text-sm font-bold font-mono mb-1" style="color: var(--color-text)">
                   Get easiy experience in house hunting
                 </h3>
-                
+
                 <p class="text-xs leading-relaxed" style="color: var(--color-text-dim)">
                   Exact address released only after both parties agree.
                 </p>
               </div>
             </div>
-            
+
             <div class="glass-panel rounded-xl p-4 flex items-start gap-3 hover:scale-[1.02] transition-transform cursor-default">
               <div
                 class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
@@ -993,18 +1793,18 @@ defmodule HomeWeb.Text.Test do
                   />
                 </svg>
               </div>
-              
+
               <div>
                 <h3 class="text-sm font-bold font-mono mb-1" style="color: var(--color-text)">
                   Owner Verified
                 </h3>
-                
+
                 <p class="text-xs leading-relaxed" style="color: var(--color-text-dim)">
                   Poster must accept your location request before reveal.
                 </p>
               </div>
             </div>
-            
+
             <div class="glass-panel rounded-xl p-4 flex items-start gap-3 hover:scale-[1.02] transition-transform cursor-default">
               <div
                 class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
@@ -1019,19 +1819,19 @@ defmodule HomeWeb.Text.Test do
                   />
                 </svg>
               </div>
-              
+
               <div>
                 <h3 class="text-sm font-bold font-mono mb-1" style="color: var(--color-text)">
                   Join the Community
                 </h3>
-                
+
                 <p class="text-xs leading-relaxed" style="color: var(--color-text-dim)">
                   2,400+ members already hunting in your area.
                 </p>
               </div>
             </div>
           </div>
-          
+
           <div class="flex flex-col items-center gap-2 animate-bounce-slow">
             <span
               class="text-[10px] font-mono tracking-[0.2em] uppercase"
@@ -1083,10 +1883,10 @@ defmodule HomeWeb.Text.Test do
               />
               <div class="absolute inset-0 bg-linear-to-t from-black/80 via-black/30 to-black/50">
               </div>
-              
+
               <div class="absolute inset-0 color-veil"></div>
             </div>
-            
+
             <%= if index < 4 do %>
               <!-- Desktop: Split View -->
               <div class="absolute inset-x-0 top-28 bottom-24 z-10 hidden  items-stretch justify-center gap-8 px-10 md:flex">
@@ -1103,9 +1903,9 @@ defmodule HomeWeb.Text.Test do
                       class={"absolute inset-0 w-full h-full object-cover transition-[opacity,transform] duration-500 ease-out #{if ridx == room_idx, do: "opacity-100 translate-x-0 scale-100", else: "pointer-events-none opacity-0 #{inactive_slide_offset} scale-[1.03]"}"}
                     />
                   <% end %>
-                  
+
                   <div class="absolute inset-0 bg-linear-to-t from-black/60 to-transparent"></div>
-                  
+
                   <button
                     id={"open-gallery-#{house.id}"}
                     phx-click="open_gallery"
@@ -1176,7 +1976,7 @@ defmodule HomeWeb.Text.Test do
                   >
                     {current_room.name}
                   </div>
-                  
+
                   <div
                     id={"room-note-desktop-#{house.id}-#{room_idx}"}
                     class="room-copy-enter absolute bottom-5 left-5 right-5 rounded-2xl border p-4 shadow-2xl note-overlay-card"
@@ -1187,13 +1987,13 @@ defmodule HomeWeb.Text.Test do
                     >
                       {current_room.name}
                     </p>
-                    
+
                     <p class="text-sm leading-relaxed" style="color: white">{current_room.note}</p>
                   </div>
                 </div>
                 <!-- Right: Details Panel -->
-                <div class="flex w-[34%] max-w-md flex-col justify-center glass-panel rounded-3xl p-6 pointer-events-auto">
-                  <div class="mb-5">
+                <div class="flex h-full min-h-0 w-[34%] max-w-md flex-col justify-start glass-panel rounded-3xl p-6 pointer-events-auto">
+                  <div class="mb-4">
                     <div>
                       <h2
                         class="text-3xl font-bold font-mono leading-tight"
@@ -1201,84 +2001,32 @@ defmodule HomeWeb.Text.Test do
                       >
                         {house.address}
                       </h2>
-                      
+
                       <p class="text-sm mt-1 font-mono" style="color: var(--color-text-dim)">
                         {house.city}
                       </p>
                     </div>
                   </div>
-                  
+
                   <div
-                    class="flex items-center gap-5 mb-5 text-xs font-mono"
+                    class="mb-3 flex items-center justify-between text-xs font-mono"
                     style="color: var(--color-text-dim)"
                   >
-                    <span class="flex items-center gap-1.5">
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          d="M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2h-5l-5 5v5H5v-5a2 2 0 012-2h10a2 2 0 012 2v5"
-                        />
-                      </svg> {house.beds} BD
-                    </span>
-                    <span class="flex items-center gap-1.5">
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          d="M12 6v6m0 0v6m0-6h6m-6 0H6"
-                        />
-                      </svg> {house.baths} BA
-                    </span>
-                    <span class="flex items-center gap-1.5">
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"
-                        />
-                      </svg> {house.sqft} SF
-                    </span>
+                    <span>{house.unit_count} units</span>
+                    <span>{house.available_unit_count} available</span>
                   </div>
-                  
-                  <div class="text-center mb-4 cursor-pointer group" phx-click="open_modal">
-                    <div
-                      class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border transition-colors"
-                      style="border-color: color-mix(in srgb, var(--accent-1) 20%, transparent); background: color-mix(in srgb, var(--accent-1) 4%, transparent);"
-                    >
-                      <span
-                        class="text-2xl font-bold font-mono tracking-[0.25em] shimmer-text"
-                        style="color: var(--accent-1)"
-                      >
-                        ●●●●
-                      </span>
-                      <svg
-                        class="w-4 h-4 opacity-40"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-                        />
-                      </svg>
-                    </div>
-                    
-                    <p
-                      class="text-[10px] uppercase tracking-widest mt-2 opacity-30"
-                      style="color: var(--color-text-dim)"
-                    >
-                      Tap to unlock price
-                    </p>
-                  </div>
-                  
-                  <div class="flex gap-3">
+
+                  {render_unit_cards(%{
+                    house_id: house.id,
+                    units: house.units,
+                    available_unit_count: house.available_unit_count,
+                    compact: false
+                  })}
+
+                  <div
+                    class="mt-auto flex gap-3 border-t pt-4"
+                    style="border-color: var(--glass-border)"
+                  >
                     <button
                       phx-click="open_modal"
                       class="flex-1 py-3 rounded-xl font-semibold text-sm border transition-all hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-2"
@@ -1327,9 +2075,9 @@ defmodule HomeWeb.Text.Test do
                         class={"absolute inset-0 w-full h-full object-cover transition-[opacity,transform] duration-500 ease-out #{if ridx == room_idx, do: "opacity-100 translate-x-0 scale-100", else: "pointer-events-none opacity-0 #{inactive_slide_offset} scale-[1.03]"}"}
                       />
                     <% end %>
-                    
+
                     <div class="absolute inset-0 bg-linear-to-t from-black/60 to-transparent"></div>
-                    
+
                     <button
                       id={"open-gallery-mobile-#{house.id}"}
                       phx-click="open_gallery"
@@ -1390,7 +2138,7 @@ defmodule HomeWeb.Text.Test do
                         </div>
                       <% end %>
                     </div>
-                    
+
                     <div
                       id={"room-badge-mobile-#{house.id}-#{room_idx}"}
                       class="room-copy-enter absolute top-3 left-3 px-2.5 py-0.5 rounded-full text-[9px] font-bold font-mono uppercase tracking-wider border glass-panel"
@@ -1398,7 +2146,7 @@ defmodule HomeWeb.Text.Test do
                     >
                       {current_room.name}
                     </div>
-                    
+
                     <div
                       id={"room-note-mobile-#{house.id}-#{room_idx}"}
                       class="room-copy-enter absolute bottom-8 left-3 right-3 rounded-2xl border p-3 shadow-2xl note-overlay-card"
@@ -1409,11 +2157,11 @@ defmodule HomeWeb.Text.Test do
                       >
                         {current_room.name}
                       </p>
-                      
+
                       <p class="text-xs leading-relaxed" style="color: white">{current_room.note}</p>
                     </div>
                   </div>
-                  i    <!-- Info -->
+                  <!-- Info -->
                   <div class="shrink-0 p-4">
                     <div class="mb-3">
                       <div>
@@ -1423,77 +2171,28 @@ defmodule HomeWeb.Text.Test do
                         >
                           {house.address}
                         </h2>
-                        
+
                         <p class="text-xs mt-0.5 font-mono" style="color: var(--color-text-dim)">
                           {house.city}
                         </p>
                       </div>
                     </div>
-                    
+
                     <div
-                      class="flex items-center gap-4 mb-3 text-[10px] font-mono"
+                      class="mb-2 flex items-center justify-between text-[10px] font-mono"
                       style="color: var(--color-text-dim)"
                     >
-                      <span class="flex items-center gap-1">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2h-5l-5 5v5H5v-5a2 2 0 012-2h10a2 2 0 012 2v5"
-                          /></svg>{house.beds} BD
-                      </span>
-                      <span class="flex items-center gap-1">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M12 6v6m0 0v6m0-6h6m-6 0H6"
-                          /></svg>{house.baths} BA
-                      </span>
-                      <span class="flex items-center gap-1">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"
-                          /></svg>{house.sqft} SF
-                      </span>
+                      <span>{house.unit_count} units</span>
+                      <span>{house.available_unit_count} available</span>
                     </div>
-                    
-                    <div class="text-center mb-3 cursor-pointer" phx-click="open_modal">
-                      <div
-                        class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border"
-                        style="border-color: color-mix(in srgb, var(--accent-1) 20%, transparent); background: color-mix(in srgb, var(--accent-1) 4%, transparent);"
-                      >
-                        <span
-                          class="text-xl font-bold font-mono tracking-[0.25em] shimmer-text"
-                          style="color: var(--accent-1)"
-                        >
-                          ●●●●
-                        </span>
-                        <svg
-                          class="w-3.5 h-3.5 opacity-40"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-                          />
-                        </svg>
-                      </div>
-                      
-                      <p
-                        class="text-[9px] uppercase tracking-widest mt-1 opacity-30"
-                        style="color: var(--color-text-dim)"
-                      >
-                        Tap to unlock
-                      </p>
-                    </div>
-                    
+
+                    {render_unit_cards(%{
+                      house_id: house.id,
+                      units: house.units,
+                      available_unit_count: house.available_unit_count,
+                      compact: true
+                    })}
+
                     <div class="flex gap-2">
                       <button
                         phx-click="open_modal"
@@ -1530,7 +2229,7 @@ defmodule HomeWeb.Text.Test do
                 </div>
               </div>
             <% end %>
-            
+
             <%= if index == 4 do %>
               <div class="absolute inset-0 z-30 flex items-center justify-center p-6 paywall-slide">
                 <div
@@ -1538,7 +2237,7 @@ defmodule HomeWeb.Text.Test do
                   style="background: color-mix(in srgb, var(--color-bg) 60%, transparent);"
                 >
                 </div>
-                
+
                 <div class="relative glass-panel rounded-3xl p-8 md:p-10 max-w-md w-full text-center border shadow-2xl float-anim">
                   <div
                     class="w-16 h-16 rounded-full mx-auto mb-5 flex items-center justify-center border"
@@ -1559,21 +2258,21 @@ defmodule HomeWeb.Text.Test do
                       />
                     </svg>
                   </div>
-                  
+
                   <h3
                     class="text-2xl md:text-3xl font-bold font-mono mb-2"
                     style="color: var(--color-text)"
                   >
                     12 more homes hidden
                   </h3>
-                  
+
                   <p
                     class="text-sm md:text-base mb-8 leading-relaxed"
                     style="color: var(--color-text-dim)"
                   >
-                    Create a free account to unlock prices, contact owners directly, and save your favorite properties.
+                    Create a free account to contact owners directly and save your favorite properties.
                   </p>
-                  
+
                   <button
                     phx-click="open_modal"
                     class="w-full py-4 rounded-xl font-bold text-sm md:text-base text-white transition-all hover:scale-[1.02] active:scale-95"
@@ -1587,7 +2286,7 @@ defmodule HomeWeb.Text.Test do
                 </div>
               </div>
             <% end %>
-            
+
             <%= if index > 4 do %>
               <div class="absolute inset-0 z-20 flex items-center justify-center">
                 <span
@@ -1605,15 +2304,15 @@ defmodule HomeWeb.Text.Test do
 
     <style>
       .house-finder {
-        --color-bg: #f4f6f8;
-        --color-grid: rgba(0,0,0,0.04);
-        --color-text: #0a0a1a;
-        --color-text-dim: #5a5a70;
-        --accent-1: #0055ff;
-        --accent-2: #ff0099;
-        --glass-bg: rgba(255,255,255,0.72);
-        --glass-bg-strong: rgba(255,255,255,0.9);
-        --glass-border: rgba(255,255,255,0.9);
+        --color-bg: #f0f4fb;
+        --color-grid: rgba(35,75,150,0.055);
+        --color-text: #111827;
+        --color-text-dim: #56647a;
+        --accent-1: #2459d3;
+        --accent-2: #df4f91;
+        --glass-bg: rgba(255,255,255,0.68);
+        --glass-bg-strong: rgba(255,255,255,0.84);
+        --glass-border: rgba(65,91,140,0.19);
         position: fixed;
         inset: 0;
         font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -1650,6 +2349,9 @@ defmodule HomeWeb.Text.Test do
         -webkit-backdrop-filter: blur(20px);
         border: 1px solid var(--glass-border);
         box-shadow: 0 8px 32px 0 rgba(0,0,0,0.12);
+      }
+      .house-finder:not(.dark-theme) .glass-panel {
+        box-shadow: 0 18px 48px rgba(34,56,99,0.13), inset 0 1px 0 rgba(255,255,255,0.88);
       }
       .dark-theme .glass-panel {
         box-shadow: 0 8px 32px 0 rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.04);
@@ -1859,7 +2561,7 @@ defmodule HomeWeb.Text.Test do
             >
               Help
             </p>
-            
+
             <h1
               class="text-2xl md:text-4xl font-bold font-mono leading-tight"
               style="color: var(--color-text)"
@@ -1867,7 +2569,7 @@ defmodule HomeWeb.Text.Test do
               How HOME keeps property discovery private.
             </h1>
           </div>
-          
+
           <button
             id="help-back-button"
             phx-click="set_view"
@@ -1878,36 +2580,36 @@ defmodule HomeWeb.Text.Test do
             Back
           </button>
         </div>
-        
+
         <div class="grid gap-3 md:grid-cols-3">
           <div
             class="rounded-2xl border p-4"
             style="border-color: var(--glass-border); background: color-mix(in srgb, var(--color-bg) 76%, transparent);"
           >
             <h2 class="text-sm font-bold font-mono mb-2" style="color: var(--color-text)">Unlock</h2>
-            
+
             <p class="text-xs leading-relaxed" style="color: var(--color-text-dim)">
-              Tap a hidden price or action to create an account and request access.
+              Create an account to contact owners, save favorites, and request a viewing.
             </p>
           </div>
-          
+
           <div
             class="rounded-2xl border p-4"
             style="border-color: var(--glass-border); background: color-mix(in srgb, var(--color-bg) 76%, transparent);"
           >
             <h2 class="text-sm font-bold font-mono mb-2" style="color: var(--color-text)">Verify</h2>
-            
+
             <p class="text-xs leading-relaxed" style="color: var(--color-text-dim)">
               Owners approve requests before exact addresses and direct contacts are shared.
             </p>
           </div>
-          
+
           <div
             class="rounded-2xl border p-4"
             style="border-color: var(--glass-border); background: color-mix(in srgb, var(--color-bg) 76%, transparent);"
           >
             <h2 class="text-sm font-bold font-mono mb-2" style="color: var(--color-text)">Save</h2>
-            
+
             <p class="text-xs leading-relaxed" style="color: var(--color-text-dim)">
               Keep promising homes on your board and compare them when you are ready.
             </p>
