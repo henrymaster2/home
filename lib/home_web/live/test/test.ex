@@ -543,7 +543,7 @@ defmodule HomeWeb.Text.Test do
 
   def render_small_cards(assigns) do
     ~H"""
-    <div class="w-full max-w-5xl mx-auto px-4 pb-70 pt-6">
+    <div class="w-full max-w-5xl mx-auto px-4 pb-70 pt-32">
       <div class="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4">
         <div :if={@houses == []} class="col-span-full py-16 text-center">
           <.icon name="hero-magnifying-glass" class="mx-auto mb-3 h-8 w-8 opacity-60" />
@@ -1521,7 +1521,7 @@ defmodule HomeWeb.Text.Test do
       id="cinematic-scroll"
       data-view-mode={@view_mode}
       class={[
-        "h-screen w-full overflow-y-auto scroll-smooth relative z-10",
+        "h-[100dvh] w-full overflow-y-auto scroll-smooth relative z-10",
         @view_mode == :tiktok && "snap-y snap-mandatory"
       ]}
     >
@@ -1929,7 +1929,7 @@ defmodule HomeWeb.Text.Test do
               </div>
               <!-- Mobile: Stacked Card -->
               <div class="absolute inset-x-0 top-28 bottom-24 z-10 flex items-stretch p-4 pointer-events-none md:hidden">
-                <div class="glass-panel mx-auto flex h-full w-full max-w-md flex-col overflow-hidden rounded-3xl pointer-events-auto">
+                <div class="glass-panel mx-auto flex h-full w-full max-w-md flex-col overflow-y-auto overscroll-y-contain touch-pan-y rounded-3xl pointer-events-auto">
                   <!-- Carousel -->
                   <div
                     data-carousel-house={house.id}
