@@ -276,15 +276,8 @@ defmodule Home.Properties do
       |> where([property: p], p.listing_status == "Available")
       |> where([property: _p], exists(has_purpose_unit_subquery))
 
-    filtered_query =
-      case purpose do
-        "airbnb" -> where(base_query, [property: p], p.is_airbnb == true)
-        "rent" -> where(base_query, [property: p], p.is_rent == true)
-        "buy" -> where(base_query, [property: p], p.is_buy == true)
-        _ -> where(base_query, [property: _p], false)
-      end
-
-    filtered_query
+    base_query
+    |> where([property: _p], ^(purpose in ["airbnb", "rent", "buy"]))
     |> order_by([property: p], desc: p.inserted_at)
     |> preload(property_images: ^images_query, units: ^units_query)
     |> Repo.all()
