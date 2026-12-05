@@ -26,6 +26,12 @@ export const PropertyPhotoGallery = {
     }
 
     this.el.addEventListener("scroll", this.onScroll, {passive: true})
+    this.onDoubleClick = event => {
+      if (event.target.closest("button")) return
+
+      this.pushEvent("like_property", {id: this.el.dataset.houseId})
+    }
+    this.el.addEventListener("dblclick", this.onDoubleClick)
     this.resizeObserver = new ResizeObserver(() => {
       if (this.el.clientWidth > 0) this.scrollToActiveIndex("auto")
     })
@@ -51,6 +57,7 @@ export const PropertyPhotoGallery = {
   destroyed() {
     clearTimeout(this.scrollTimer)
     this.el.removeEventListener("scroll", this.onScroll)
+    this.el.removeEventListener("dblclick", this.onDoubleClick)
     this.resizeObserver.disconnect()
   }
 }

@@ -28,6 +28,7 @@ import { HouseCardCycle } from "./hooks/house_card_cycle"
 import { HouseFinder } from "./hooks/house_finder"
 import { OwnerKpiCarousel } from "./hooks/owner_kpi_carousel"
 import { PropertyPhotoGallery } from "./hooks/property_photo_gallery"
+import { PropertyShare } from "./hooks/property_share"
 import { UnitPhotoGallery } from "./hooks/unit_photo_gallery"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
@@ -49,6 +50,7 @@ const hooks = {
   HouseFinder: HouseFinder,
   OwnerKpiCarousel: OwnerKpiCarousel,
   PropertyPhotoGallery: PropertyPhotoGallery,
+  PropertyShare: PropertyShare,
   UnitPhotoGallery: UnitPhotoGallery
 }
 

@@ -7,9 +7,21 @@ const HouseFinder = {
     if (this.el.querySelector("#cinematic-scroll")) {
       const savedState = this.readBrowseState()
       const hadAppHistoryState = window.history.state?.homeFinder
-      let initialState = hadAppHistoryState
-        ? window.history.state
-        : savedState || { homeFinder: true, view: "feed", active_tab: "rent", search_query: "" }
+      const shareParams = new URLSearchParams(window.location.search)
+      const sharedPropertyId = Number.parseInt(shareParams.get("property_id"), 10)
+      const sharedTab = shareParams.get("tab")
+      const hasSharedProperty = Number.isInteger(sharedPropertyId) && sharedPropertyId > 0
+      let initialState = hasSharedProperty
+        ? {
+            homeFinder: true,
+            view: "house",
+            house_id: sharedPropertyId,
+            active_tab: ["airbnb", "rent", "buy"].includes(sharedTab) ? sharedTab : "rent",
+            search_query: ""
+          }
+        : hadAppHistoryState
+          ? window.history.state
+          : savedState || { homeFinder: true, view: "feed", active_tab: "rent", search_query: "" }
 
       if (!hadAppHistoryState) {
         initialState = { ...initialState, rootBase: initialState.view === "feed" }

@@ -28,6 +28,9 @@ defmodule HomeWeb.Text.Test do
        booking_request: nil,
        show_exit_confirmation: false,
        active_carousel: %{},
+       liked_houses: MapSet.new(),
+       share_house_id: nil,
+       copied_share_house_id: nil,
        show_search: false,
        search_query: "",
        # :feed (small cards) or :tiktok (snap scroll)
@@ -46,6 +49,43 @@ defmodule HomeWeb.Text.Test do
      |> assign(view_mode: :tiktok, selected_house_id: house_id)
      |> push_event("push_ui_history", %{view: "house", house_id: house_id})
      |> push_event("scroll_to_house", %{id: house_id})}
+  end
+
+  def handle_event("toggle_property_like", %{"id" => id}, socket) do
+    toggle_house_like(socket, id)
+  end
+
+  def handle_event("like_property", %{"id" => id}, socket) do
+    with {house_id, ""} <- Integer.parse(id),
+         true <- Enum.any?(socket.assigns.houses, &(&1.id == house_id)) do
+      {:noreply, assign(socket, :liked_houses, MapSet.put(socket.assigns.liked_houses, house_id))}
+    else
+      _ -> {:noreply, socket}
+    end
+  end
+
+  def handle_event("toggle_share_menu", %{"id" => id}, socket) do
+    with {house_id, ""} <- Integer.parse(id),
+         true <- Enum.any?(socket.assigns.houses, &(&1.id == house_id)) do
+      share_house_id = if socket.assigns.share_house_id == house_id, do: nil, else: house_id
+
+      {:noreply, assign(socket, share_house_id: share_house_id, copied_share_house_id: nil)}
+    else
+      _ -> {:noreply, socket}
+    end
+  end
+
+  def handle_event("close_share_menu", _params, socket) do
+    {:noreply, assign(socket, share_house_id: nil, copied_share_house_id: nil)}
+  end
+
+  def handle_event("property_link_copied", %{"id" => id}, socket) do
+    with {house_id, ""} <- Integer.parse(id),
+         true <- socket.assigns.share_house_id == house_id do
+      {:noreply, assign(socket, :copied_share_house_id, house_id)}
+    else
+      _ -> {:noreply, socket}
+    end
   end
 
   @impl true
@@ -309,6 +349,22 @@ defmodule HomeWeb.Text.Test do
 
   def handle_event("go_settings", _params, socket) do
     {:noreply, push_navigate(socket, to: "/settings")}
+  end
+
+  defp toggle_house_like(socket, id) do
+    with {house_id, ""} <- Integer.parse(id),
+         true <- Enum.any?(socket.assigns.houses, &(&1.id == house_id)) do
+      liked_houses = socket.assigns.liked_houses
+
+      liked_houses =
+        if MapSet.member?(liked_houses, house_id),
+          do: MapSet.delete(liked_houses, house_id),
+          else: MapSet.put(liked_houses, house_id)
+
+      {:noreply, assign(socket, :liked_houses, liked_houses)}
+    else
+      _ -> {:noreply, socket}
+    end
   end
 
   defp list_houses(tab) when tab in ["airbnb", "rent", "buy"] do
@@ -870,11 +926,11 @@ defmodule HomeWeb.Text.Test do
       <% amenities =
         Enum.filter(
           [
-            {"Wi-Fi", "hero-wifi", selected_unit.wifi},
-            {"Television", "hero-tv", selected_unit.tv},
-            {"Music system", "hero-musical-note", selected_unit.music_system}
+            {"Wi-Fi", selected_unit.wifi},
+            {"Television", selected_unit.tv},
+            {"Music system", selected_unit.music_system}
           ],
-          fn {_label, _icon, included?} -> included? end
+          fn {_label, included?} -> included? end
         ) %>
       <div
         id="unit-detail-overlay"
@@ -1152,7 +1208,7 @@ defmodule HomeWeb.Text.Test do
                       </p>
                     <% else %>
                       <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                        <%= for {label, icon, _included?} <- amenities do %>
+                        <%= for {label, _included?} <- amenities do %>
                           <div
                             class="flex min-h-20 flex-col items-center justify-center gap-2 rounded-2xl border p-3 text-center transition hover:-translate-y-0.5"
                             style="border-color: var(--glass-border); background: color-mix(in srgb, var(--accent-1) 6%, transparent);"
@@ -1199,7 +1255,20 @@ defmodule HomeWeb.Text.Test do
                                     <path d="m8 21 4-3 4 3" />
                                   </svg>
                                 <% true -> %>
-                                  <.icon name={icon} class="h-5 w-5" />
+                                  <svg
+                                    class="h-5 w-5"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.8"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true"
+                                  >
+                                    <path d="M9 18V5l12-2v13" />
+                                    <circle cx="6" cy="18" r="3" />
+                                    <circle cx="18" cy="16" r="3" />
+                                  </svg>
                               <% end %>
                             </span>
                             <span
@@ -1819,6 +1888,160 @@ defmodule HomeWeb.Text.Test do
                       />
                     </svg>
                   </button>
+                  <button
+                    id={"like-property-desktop-#{house.id}"}
+                    type="button"
+                    phx-click="toggle_property_like"
+                    phx-value-id={house.id}
+                    aria-label={
+                      if MapSet.member?(@liked_houses, house.id),
+                        do: "Unlike property",
+                        else: "Like property"
+                    }
+                    aria-pressed={MapSet.member?(@liked_houses, house.id)}
+                    class="absolute right-4 top-16 z-10 flex h-11 w-11 items-center justify-center rounded-full transition hover:scale-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-white"
+                    style="filter: drop-shadow(0 2px 6px rgba(0,0,0,0.9));"
+                  >
+                    <svg
+                      class={[
+                        "h-6 w-6 transition-colors",
+                        MapSet.member?(@liked_houses, house.id) && "fill-rose-500 text-rose-500",
+                        !MapSet.member?(@liked_houses, house.id) && "text-white"
+                      ]}
+                      viewBox="0 0 24 24"
+                      fill={
+                        if MapSet.member?(@liked_houses, house.id), do: "currentColor", else: "none"
+                      }
+                      stroke="currentColor"
+                      stroke-width="2.4"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" />
+                    </svg>
+                  </button>
+                  <button
+                    id={"share-property-desktop-#{house.id}"}
+                    type="button"
+                    phx-click="toggle_share_menu"
+                    phx-value-id={house.id}
+                    aria-expanded={@share_house_id == house.id}
+                    aria-label="Share property"
+                    class="absolute right-4 top-28 z-10 flex h-11 w-11 items-center justify-center rounded-full text-white transition hover:scale-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-white"
+                    style="filter: drop-shadow(0 2px 6px rgba(0,0,0,0.9));"
+                  >
+                    <svg
+                      class="h-6 w-6"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M5 19c0-5 4-9 9-9h5" />
+                      <path d="m14 5 5 5-5 5" />
+                    </svg>
+                  </button>
+                  <div
+                    :if={@share_house_id == house.id}
+                    id={"share-menu-desktop-#{house.id}"}
+                    phx-hook="PropertyShare"
+                    data-property-id={house.id}
+                    data-property-title={house.address}
+                    data-property-city={house.city}
+                    data-active-tab={@active_tab}
+                    class="absolute right-4 top-40 z-30 w-56 rounded-2xl border border-white/15 bg-slate-950/90 p-2 text-white shadow-2xl backdrop-blur-xl"
+                  >
+                    <button
+                      type="button"
+                      phx-click="close_share_menu"
+                      aria-label="Close share menu"
+                      class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-lg text-white/70 transition hover:bg-white/10 hover:text-white"
+                    >
+                      <svg
+                        class="h-4 w-4"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        aria-hidden="true"
+                      >
+                        <path d="m6 6 12 12M18 6 6 18" />
+                      </svg>
+                    </button>
+                    <p class="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-white/55">
+                      Share property
+                    </p>
+                    <button
+                      id={"copy-property-link-desktop-#{house.id}"}
+                      type="button"
+                      data-share-action="copy"
+                      class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-white/10"
+                    >
+                      <svg
+                        class="h-4 w-4"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <rect x="8" y="8" width="13" height="13" rx="2" />
+                        <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" />
+                      </svg>
+                      {if @copied_share_house_id == house.id, do: "Link copied", else: "Copy link"}
+                    </button>
+                    <button
+                      id={"whatsapp-property-desktop-#{house.id}"}
+                      type="button"
+                      data-share-action="whatsapp"
+                      class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-white/10"
+                    >
+                      <svg
+                        class="h-4 w-4"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M20.5 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20l1.2-4.6A8.5 8.5 0 1 1 20.5 11.5Z" />
+                        <path d="M8 8.5c.4 2.3 2.1 4 4.4 4.7l1.3-1.1 2 .9c-.1 1.1-.9 2-2 2-3.4-.3-6.5-3.4-6.8-6.8 0-1.1.9-1.9 2-2l.9 2-1.8.3Z" />
+                      </svg>
+                      Share on WhatsApp
+                    </button>
+                    <button
+                      id={"more-share-options-desktop-#{house.id}"}
+                      type="button"
+                      data-share-action="native"
+                      class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-white/10"
+                    >
+                      <svg
+                        class="h-4 w-4"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <circle cx="18" cy="5" r="3" />
+                        <circle cx="6" cy="12" r="3" />
+                        <circle cx="18" cy="19" r="3" />
+                        <path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.4" />
+                      </svg>
+                      More sharing options
+                    </button>
+                  </div>
                   <!-- Dots -->
                   <div class="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-1.5">
                     <%= for {_room, ridx} <- Enum.with_index(house.rooms) do %>
@@ -1965,6 +2188,160 @@ defmodule HomeWeb.Text.Test do
                         />
                       </svg>
                     </button>
+                    <button
+                      id={"like-property-mobile-#{house.id}"}
+                      type="button"
+                      phx-click="toggle_property_like"
+                      phx-value-id={house.id}
+                      aria-label={
+                        if MapSet.member?(@liked_houses, house.id),
+                          do: "Unlike property",
+                          else: "Like property"
+                      }
+                      aria-pressed={MapSet.member?(@liked_houses, house.id)}
+                      class="absolute right-3 top-14 z-10 flex h-9 w-9 items-center justify-center rounded-full transition hover:scale-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-white"
+                      style="filter: drop-shadow(0 2px 6px rgba(0,0,0,0.9));"
+                    >
+                      <svg
+                        class={[
+                          "h-6 w-6 transition-colors",
+                          MapSet.member?(@liked_houses, house.id) && "fill-rose-500 text-rose-500",
+                          !MapSet.member?(@liked_houses, house.id) && "text-white"
+                        ]}
+                        viewBox="0 0 24 24"
+                        fill={
+                          if MapSet.member?(@liked_houses, house.id), do: "currentColor", else: "none"
+                        }
+                        stroke="currentColor"
+                        stroke-width="2.4"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" />
+                      </svg>
+                    </button>
+                    <button
+                      id={"share-property-mobile-#{house.id}"}
+                      type="button"
+                      phx-click="toggle_share_menu"
+                      phx-value-id={house.id}
+                      aria-expanded={@share_house_id == house.id}
+                      aria-label="Share property"
+                      class="absolute right-3 top-24 z-10 flex h-9 w-9 items-center justify-center rounded-full text-white transition hover:scale-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-white"
+                      style="filter: drop-shadow(0 2px 6px rgba(0,0,0,0.9));"
+                    >
+                      <svg
+                        class="h-5 w-5"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M5 19c0-5 4-9 9-9h5" />
+                        <path d="m14 5 5 5-5 5" />
+                      </svg>
+                    </button>
+                    <div
+                      :if={@share_house_id == house.id}
+                      id={"share-menu-mobile-#{house.id}"}
+                      phx-hook="PropertyShare"
+                      data-property-id={house.id}
+                      data-property-title={house.address}
+                      data-property-city={house.city}
+                      data-active-tab={@active_tab}
+                      class="absolute right-3 top-36 z-30 w-56 rounded-2xl border border-white/15 bg-slate-950/90 p-2 text-white shadow-2xl backdrop-blur-xl"
+                    >
+                      <button
+                        type="button"
+                        phx-click="close_share_menu"
+                        aria-label="Close share menu"
+                        class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-lg text-white/70 transition hover:bg-white/10 hover:text-white"
+                      >
+                        <svg
+                          class="h-4 w-4"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          aria-hidden="true"
+                        >
+                          <path d="m6 6 12 12M18 6 6 18" />
+                        </svg>
+                      </button>
+                      <p class="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-white/55">
+                        Share property
+                      </p>
+                      <button
+                        id={"copy-property-link-mobile-#{house.id}"}
+                        type="button"
+                        data-share-action="copy"
+                        class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-white/10"
+                      >
+                        <svg
+                          class="h-4 w-4"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.8"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <rect x="8" y="8" width="13" height="13" rx="2" />
+                          <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" />
+                        </svg>
+                        {if @copied_share_house_id == house.id, do: "Link copied", else: "Copy link"}
+                      </button>
+                      <button
+                        id={"whatsapp-property-mobile-#{house.id}"}
+                        type="button"
+                        data-share-action="whatsapp"
+                        class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-white/10"
+                      >
+                        <svg
+                          class="h-4 w-4"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.8"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M20.5 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20l1.2-4.6A8.5 8.5 0 1 1 20.5 11.5Z" />
+                          <path d="M8 8.5c.4 2.3 2.1 4 4.4 4.7l1.3-1.1 2 .9c-.1 1.1-.9 2-2 2-3.4-.3-6.5-3.4-6.8-6.8 0-1.1.9-1.9 2-2l.9 2-1.8.3Z" />
+                        </svg>
+                        Share on WhatsApp
+                      </button>
+                      <button
+                        id={"more-share-options-mobile-#{house.id}"}
+                        type="button"
+                        data-share-action="native"
+                        class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-white/10"
+                      >
+                        <svg
+                          class="h-4 w-4"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.8"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <circle cx="18" cy="5" r="3" />
+                          <circle cx="6" cy="12" r="3" />
+                          <circle cx="18" cy="19" r="3" />
+                          <path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.4" />
+                        </svg>
+                        More sharing options
+                      </button>
+                    </div>
                     <div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">
                       <%= for {_room, ridx} <- Enum.with_index(house.rooms) do %>
                         <div
