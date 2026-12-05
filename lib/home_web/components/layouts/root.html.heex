@@ -79,5 +79,22 @@
     <link rel="apple-touch-icon" href="/images/icon-192.png" />
   </head>
 
-  <body>{@inner_content}</body>
+  <body>
+    {@inner_content}
+    <div
+      id="home-loading-screen"
+      class="home-loading-screen"
+      role="status"
+      aria-live="polite"
+      aria-label="Loading HOME"
+    >
+      <div class="home-loading-content">
+        <div class="home-loading-logo" aria-hidden="true">
+          <span>H</span>
+        </div>
+        <span class="home-loading-wordmark">HOME</span>
+        <span class="home-loading-caption">Getting things ready</span>
+      </div>
+    </div>
+  </body>
 </html>

@@ -23,7 +23,6 @@ import "phoenix_html"
 import {Socket} from "phoenix"
 import {LiveSocket} from "phoenix_live_view"
 import {hooks as colocatedHooks} from "phoenix-colocated/home"
-import topbar from "../vendor/topbar"
 import { HouseSlideshow } from "./hooks/house_slideshow"
 import { HouseCardCycle } from "./hooks/house_card_cycle"
 import { HouseFinder } from "./hooks/house_finder"
@@ -59,10 +58,26 @@ const liveSocket = new LiveSocket("/live", Socket, {
   hooks: hooks
 })
 
-// Show progress bar on live navigation and form submits
-topbar.config({barColors: {0: "#29d"}, shadowColor: "rgba(0, 0, 0, .3)"})
-window.addEventListener("phx:page-loading-start", _info => topbar.show(300))
-window.addEventListener("phx:page-loading-stop", _info => topbar.hide())
+const setHomeLoading = visible => {
+  const screen = document.getElementById("home-loading-screen")
+  if (!screen) return
+
+  screen.hidden = !visible
+  screen.classList.toggle("is-hidden", !visible)
+}
+
+// The initial loader must not block the server-rendered page if the LiveView
+// socket cannot connect. LiveView's connected binding hides it sooner when
+// the socket is healthy.
+const initialHomeLoadingFailsafe = window.setTimeout(() => setHomeLoading(false), 4000)
+window.addEventListener("load", () => {
+  window.clearTimeout(initialHomeLoadingFailsafe)
+  setHomeLoading(false)
+}, { once: true })
+
+window.addEventListener("phx:page-loading-start", () => setHomeLoading(true))
+window.addEventListener("phx:page-loading-stop", () => setHomeLoading(false))
+liveSocket.getSocket().onOpen(() => setHomeLoading(false))
 
 // connect if there are any LiveViews on the page
 liveSocket.connect()
