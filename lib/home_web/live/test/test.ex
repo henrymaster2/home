@@ -543,8 +543,8 @@ defmodule HomeWeb.Text.Test do
 
   def render_small_cards(assigns) do
     ~H"""
-    <div class="w-full max-w-5xl mx-auto px-4 pb-70 pt-32">
-      <div class="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4">
+    <div class="min-h-[100dvh] w-full max-w-6xl mx-auto px-4 pb-70 pt-28">
+      <div class="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-5">
         <div :if={@houses == []} class="col-span-full py-16 text-center">
           <.icon name="hero-magnifying-glass" class="mx-auto mb-3 h-8 w-8 opacity-60" />
           <p class="text-sm font-semibold" style="color: var(--color-text)">No matching homes</p>
@@ -560,7 +560,7 @@ defmodule HomeWeb.Text.Test do
             class="glass-panel rounded-2xl overflow-hidden cursor-pointer transition-all duration-300 hover:scale-[1.02] active:scale-95 flex flex-col group border"
             style="border-color: color-mix(in srgb, var(--accent-1) 15%, transparent);"
           >
-            <div class="relative aspect-4/3 w-full overflow-hidden bg-black/20">
+            <div class="relative aspect-[5/4] w-full overflow-hidden bg-black/20">
               <img
                 src={first_room.image}
                 alt={house.address}
@@ -578,17 +578,17 @@ defmodule HomeWeb.Text.Test do
               </div>
             </div>
 
-            <div class="p-3 flex flex-col justify-between flex-1">
+            <div class="p-4 flex flex-col justify-between flex-1">
               <div>
                 <h3
-                  class="text-xs md:text-sm font-bold font-mono truncate"
+                  class="text-sm md:text-base font-bold font-mono truncate"
                   style="color: var(--color-text)"
                 >
                   {house.address}
                 </h3>
 
                 <p
-                  class="text-[10px] md:text-xs font-mono truncate"
+                  class="text-xs md:text-sm font-mono truncate"
                   style="color: var(--color-text-dim)"
                 >
                   {house.city}
@@ -596,7 +596,7 @@ defmodule HomeWeb.Text.Test do
               </div>
 
               <div
-                class="flex items-center justify-between mt-3 pt-2 border-t text-[10px] font-mono"
+                class="flex items-center justify-between mt-3 pt-2 border-t text-[11px] md:text-xs font-mono"
                 style="border-color: color-mix(in srgb, var(--color-text-dim) 15%, transparent); color: var(--color-text-dim)"
               >
                 <span>{house.unit_count} units · {house.available_unit_count} available</span>
@@ -1177,7 +1177,46 @@ defmodule HomeWeb.Text.Test do
                               class="flex h-9 w-9 items-center justify-center rounded-xl"
                               style="background: color-mix(in srgb, var(--accent-1) 15%, transparent); color: var(--accent-1);"
                             >
-                              <.icon name={icon} class="h-5 w-5" />
+                              <%= cond do %>
+                                <% label == "Wi-Fi" -> %>
+                                  <svg
+                                    class="h-5 w-5"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.8"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true"
+                                  >
+                                    <path d="M2.5 8.8a14.5 14.5 0 0 1 19 0" />
+                                    <path d="M5.7 12a9.5 9.5 0 0 1 12.6 0" />
+                                    <path d="M8.9 15.2a4.8 4.8 0 0 1 6.2 0" />
+                                    <circle
+                                      cx="12"
+                                      cy="18.5"
+                                      r=".8"
+                                      fill="currentColor"
+                                      stroke="none"
+                                    />
+                                  </svg>
+                                <% label == "Television" -> %>
+                                  <svg
+                                    class="h-5 w-5"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.8"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true"
+                                  >
+                                    <rect x="3" y="5" width="18" height="13" rx="2" />
+                                    <path d="m8 21 4-3 4 3" />
+                                  </svg>
+                                <% true -> %>
+                                  <.icon name={icon} class="h-5 w-5" />
+                              <% end %>
                             </span>
                             <span
                               class="text-xs font-semibold"
@@ -1930,7 +1969,7 @@ defmodule HomeWeb.Text.Test do
               <!-- Mobile: Stacked Card -->
               <div class="absolute inset-x-0 top-28 bottom-24 z-10 flex items-stretch p-4 pointer-events-none md:hidden">
                 <div class="glass-panel mx-auto flex h-full w-full max-w-md flex-col overflow-y-auto overscroll-y-contain touch-pan-y rounded-3xl pointer-events-auto">
-                  <!-- Carousel -->
+                  <%!-- Carousel --%>
                   <div
                     data-carousel-house={house.id}
                     class="relative min-h-72 flex-[1_1_auto] touch-pan-y cursor-grab overflow-hidden active:cursor-grabbing"

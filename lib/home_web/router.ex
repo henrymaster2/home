@@ -86,6 +86,7 @@ defmodule HomeWeb.Router do
       on_mount: [{HomeWeb.UserAuth, :mount_current_scope}] do
       live "/", Text.Test, :index
       live "/settings", Text.Settings
+      live "/client", Client
       live "/users/register", UserLive.Registration, :new
       live "/users/log-in", UserLive.Login, :new
       live "/users/log-in/:token", UserLive.Confirmation, :new
