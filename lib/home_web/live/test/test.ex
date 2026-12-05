@@ -28,7 +28,6 @@ defmodule HomeWeb.Text.Test do
        booking_request: nil,
        show_exit_confirmation: false,
        active_carousel: %{},
-       carousel_direction: %{},
        show_search: false,
        search_query: "",
        # :feed (small cards) or :tiktok (snap scroll)
@@ -161,6 +160,18 @@ defmodule HomeWeb.Text.Test do
       {:noreply, assign(socket, :selected_unit_view, Map.put(selected, :image_index, index))}
     else
       _ -> {:noreply, put_flash(socket, :error, "Unit photo could not be found.")}
+    end
+  end
+
+  def handle_event("select_property_photo", %{"house_id" => house_id, "index" => index}, socket) do
+    with {house_id, ""} <- Integer.parse(house_id),
+         {index, ""} <- Integer.parse(index),
+         house when not is_nil(house) <- Enum.find(socket.assigns.houses, &(&1.id == house_id)),
+         true <- index >= 0 and index < length(house.rooms) do
+      {:noreply,
+       assign(socket, :active_carousel, Map.put(socket.assigns.active_carousel, house_id, index))}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "Property photo could not be found.")}
     end
   end
 
@@ -298,33 +309,6 @@ defmodule HomeWeb.Text.Test do
 
   def handle_event("go_settings", _params, socket) do
     {:noreply, push_navigate(socket, to: "/settings")}
-  end
-
-  def handle_event("carousel_next", %{"house" => house_id}, socket) do
-    house_id = String.to_integer(house_id)
-    current = Map.get(socket.assigns.active_carousel, house_id, 0)
-    house = Enum.find(socket.assigns.houses, &(&1.id == house_id))
-    next = rem(current + 1, length(house.rooms))
-
-    {:noreply,
-     assign(socket,
-       active_carousel: Map.put(socket.assigns.active_carousel, house_id, next),
-       carousel_direction: Map.put(socket.assigns.carousel_direction, house_id, :next)
-     )}
-  end
-
-  def handle_event("carousel_prev", %{"house" => house_id}, socket) do
-    house_id = String.to_integer(house_id)
-    current = Map.get(socket.assigns.active_carousel, house_id, 0)
-    house = Enum.find(socket.assigns.houses, &(&1.id == house_id))
-    len = length(house.rooms)
-    prev = rem(current - 1 + len, len)
-
-    {:noreply,
-     assign(socket,
-       active_carousel: Map.put(socket.assigns.active_carousel, house_id, prev),
-       carousel_direction: Map.put(socket.assigns.carousel_direction, house_id, :prev)
-     )}
   end
 
   defp list_houses(tab) when tab in ["airbnb", "rent", "buy"] do
@@ -1768,9 +1752,7 @@ defmodule HomeWeb.Text.Test do
       <% else %>
         <%= for {house, index} <- Enum.with_index(@houses) do %>
           <% room_idx = Map.get(@active_carousel, house.id, 0) %> <% current_room =
-            Enum.at(house.rooms, room_idx) %> <% carousel_direction =
-            Map.get(@carousel_direction, house.id, :next) %> <% inactive_slide_offset =
-            if carousel_direction == :next, do: "translate-x-8", else: "-translate-x-8" %>
+            Enum.at(house.rooms, room_idx) %>
           <div
             class={[
               "house-section relative w-full overflow-hidden snap-start shrink-0",
@@ -1798,16 +1780,18 @@ defmodule HomeWeb.Text.Test do
               <div class="absolute inset-x-0 top-28 bottom-24 z-10 hidden  items-stretch justify-center gap-8 px-10 md:flex">
                 <!-- Left: Carousel Card -->
                 <div
-                  data-carousel-house={house.id}
-                  class="relative h-full w-[52%] max-w-3xl touch-pan-y cursor-grab overflow-hidden rounded-3xl border shadow-2xl active:cursor-grabbing"
-                  style="border-color: color-mix(in srgb, var(--accent-1) 15%, transparent);"
+                  id={"property-photo-gallery-desktop-#{house.id}"}
+                  phx-hook="PropertyPhotoGallery"
+                  data-house-id={house.id}
+                  data-selected-index={room_idx}
+                  data-photo-count={length(house.rooms)}
+                  class="relative flex h-full w-[52%] max-w-3xl snap-x snap-mandatory touch-pan-x cursor-grab overflow-x-auto overscroll-x-contain rounded-3xl border shadow-2xl active:cursor-grabbing"
+                  style="border-color: color-mix(in srgb, var(--accent-1) 15%, transparent); scrollbar-width: none; scroll-behavior: smooth;"
                 >
-                  <%= for {room, ridx} <- Enum.with_index(house.rooms) do %>
-                    <img
-                      src={room.image}
-                      alt=""
-                      class={"absolute inset-0 w-full h-full object-cover transition-[opacity,transform] duration-500 ease-out #{if ridx == room_idx, do: "opacity-100 translate-x-0 scale-100", else: "pointer-events-none opacity-0 #{inactive_slide_offset} scale-[1.03]"}"}
-                    />
+                  <%= for room <- house.rooms do %>
+                    <div class="relative h-full w-full shrink-0 snap-center">
+                      <img src={room.image} alt={room.name} class="h-full w-full object-cover" />
+                    </div>
                   <% end %>
 
                   <div class="absolute inset-0 bg-linear-to-t from-black/60 to-transparent"></div>
@@ -1832,35 +1816,6 @@ defmodule HomeWeb.Text.Test do
                         stroke-linecap="round"
                         stroke-linejoin="round"
                         d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"
-                      />
-                    </svg>
-                  </button>
-                  <!-- Carousel Controls -->
-                  <button
-                    phx-click="carousel_prev"
-                    phx-value-house={house.id}
-                    class="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full glass-panel flex items-center justify-center hover:scale-110 transition-transform"
-                  >
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M15 19l-7-7 7-7"
-                      />
-                    </svg>
-                  </button>
-                  <button
-                    phx-click="carousel_next"
-                    phx-value-house={house.id}
-                    class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full glass-panel flex items-center justify-center hover:scale-110 transition-transform"
-                  >
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M9 5l7 7-7 7"
                       />
                     </svg>
                   </button>
@@ -1971,15 +1926,18 @@ defmodule HomeWeb.Text.Test do
                 <div class="glass-panel mx-auto flex h-full w-full max-w-md flex-col overflow-y-auto overscroll-y-contain touch-pan-y rounded-3xl pointer-events-auto">
                   <%!-- Carousel --%>
                   <div
-                    data-carousel-house={house.id}
-                    class="relative min-h-72 flex-[1_1_auto] touch-pan-y cursor-grab overflow-hidden active:cursor-grabbing"
+                    id={"property-photo-gallery-mobile-#{house.id}"}
+                    phx-hook="PropertyPhotoGallery"
+                    data-house-id={house.id}
+                    data-selected-index={room_idx}
+                    data-photo-count={length(house.rooms)}
+                    class="relative flex min-h-72 flex-[1_1_auto] snap-x snap-mandatory touch-pan-x cursor-grab overflow-x-auto overscroll-x-contain active:cursor-grabbing"
+                    style="scrollbar-width: none; scroll-behavior: smooth;"
                   >
-                    <%= for {room, ridx} <- Enum.with_index(house.rooms) do %>
-                      <img
-                        src={room.image}
-                        alt=""
-                        class={"absolute inset-0 w-full h-full object-cover transition-[opacity,transform] duration-500 ease-out #{if ridx == room_idx, do: "opacity-100 translate-x-0 scale-100", else: "pointer-events-none opacity-0 #{inactive_slide_offset} scale-[1.03]"}"}
-                      />
+                    <%= for room <- house.rooms do %>
+                      <div class="relative h-full w-full shrink-0 snap-center">
+                        <img src={room.image} alt={room.name} class="h-full w-full object-cover" />
+                      </div>
                     <% end %>
 
                     <div class="absolute inset-0 bg-linear-to-t from-black/60 to-transparent"></div>
@@ -2004,34 +1962,6 @@ defmodule HomeWeb.Text.Test do
                           stroke-linecap="round"
                           stroke-linejoin="round"
                           d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"
-                        />
-                      </svg>
-                    </button>
-                    <button
-                      phx-click="carousel_prev"
-                      phx-value-house={house.id}
-                      class="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full glass-panel flex items-center justify-center"
-                    >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          d="M15 19l-7-7 7-7"
-                        />
-                      </svg>
-                    </button>
-                    <button
-                      phx-click="carousel_next"
-                      phx-value-house={house.id}
-                      class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full glass-panel flex items-center justify-center"
-                    >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          d="M9 5l7 7-7 7"
                         />
                       </svg>
                     </button>
