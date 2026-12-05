@@ -1544,7 +1544,7 @@ defmodule HomeWeb.Text.Test do
       id="cinematic-scroll"
       data-view-mode={@view_mode}
       class={[
-        "h-[100dvh] w-full overflow-y-auto scroll-smooth relative z-10",
+        "h-[100dvh] w-full overflow-y-auto overscroll-y-auto scroll-smooth touch-pan-y relative z-10",
         @view_mode == :tiktok && "snap-y snap-mandatory"
       ]}
     >
@@ -1923,7 +1923,7 @@ defmodule HomeWeb.Text.Test do
               </div>
               <!-- Mobile: Stacked Card -->
               <div class="absolute inset-x-0 top-28 bottom-24 z-10 flex items-stretch p-4 pointer-events-none md:hidden">
-                <div class="glass-panel mx-auto flex h-full w-full max-w-md flex-col overflow-y-auto overscroll-y-contain touch-pan-y rounded-3xl pointer-events-auto">
+                <div class="glass-panel mx-auto flex h-full w-full max-w-md flex-col overflow-y-auto overscroll-y-auto touch-pan-y rounded-3xl pointer-events-auto">
                   <%!-- Carousel --%>
                   <div
                     id={"property-photo-gallery-mobile-#{house.id}"}
