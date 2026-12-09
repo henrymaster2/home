@@ -236,7 +236,13 @@ defmodule Home.Properties do
     images_query =
       from(i in PropertyImage, order_by: [desc: i.is_cover, asc: i.position, asc: i.id])
 
-    units_query = from(u in Unit, order_by: [asc: u.inserted_at, asc: u.id])
+    unit_images_query = from(i in UnitImage, order_by: [asc: i.position, asc: i.id])
+
+    units_query =
+      from(u in Unit,
+        order_by: [asc: u.inserted_at, asc: u.id],
+        preload: [unit_images: ^unit_images_query]
+      )
 
     has_units_subquery =
       from(u in Unit, where: u.property_id == parent_as(:property).id)

@@ -11,13 +11,15 @@ defmodule HomeWeb.Text.Test do
 
   @impl true
   def mount(_params, _session, socket) do
-    tab = "rent"
+    tab = "airbnb"
     houses = list_houses(tab)
+    searchable_houses = list_all_houses()
 
     {:ok,
      assign(socket,
        page_title: "HOME | Find your next home",
        all_houses: houses,
+       searchable_houses: searchable_houses,
        houses: houses,
        tabs: @tabs,
        active_tab: tab,
@@ -133,7 +135,7 @@ defmodule HomeWeb.Text.Test do
      |> assign(
        active_tab: tab,
        all_houses: houses,
-       houses: search_houses(houses, query),
+       houses: filter_houses(houses, socket.assigns.searchable_houses, query),
        view_mode: :feed,
        selected_house_id: nil
      )
@@ -266,7 +268,12 @@ defmodule HomeWeb.Text.Test do
      socket
      |> assign(
        search_query: query,
-       houses: search_houses(socket.assigns.all_houses, query),
+       houses:
+         filter_houses(
+           socket.assigns.all_houses,
+           socket.assigns.searchable_houses,
+           query
+         ),
        view_mode: :feed,
        selected_house_id: nil
      )
@@ -298,11 +305,21 @@ defmodule HomeWeb.Text.Test do
       active_tab: tab,
       search_query: query,
       all_houses: all_houses,
-      houses: search_houses(all_houses, query)
+      houses: filter_houses(all_houses, socket.assigns.searchable_houses, query)
     )
   end
 
+  defp list_all_houses do
+    Enum.flat_map(["airbnb", "rent", "buy"], &list_houses/1)
+  end
+
   defp search_houses(houses, query) when query in [nil, ""], do: houses
+
+  defp filter_houses(tab_houses, _searchable_houses, query) when query in [nil, ""],
+    do: tab_houses
+
+  defp filter_houses(_tab_houses, searchable_houses, query),
+    do: search_houses(searchable_houses, query)
 
   defp search_houses(houses, query) do
     normalized_query = String.downcase(query)
@@ -367,86 +384,95 @@ defmodule HomeWeb.Text.Test do
   end
 
   defp list_houses(tab) when tab in ["airbnb", "rent", "buy"] do
-    tab
-    |> Properties.list_public_properties_by_tab()
+    Properties.list_public_properties()
     |> Enum.map(fn property ->
-      units = Enum.map(property.units, &public_unit/1)
-
-      rooms =
-        Enum.flat_map(property.units, fn unit ->
-          Enum.map(unit.unit_images, fn image ->
-            %{
-              name: image.label || unit.name,
-              image: image.image_url,
-              note: image.note || "",
-              unit_name: unit.name,
-              status: public_unit_status(unit.status)
-            }
-          end)
-        end)
-
-      property_cover =
-        property.cover_image_url ||
-          case Enum.find(property.property_images, & &1.is_cover) ||
-                 List.first(property.property_images) do
-            nil -> nil
-            image -> image.image_url
-          end
-
-      rooms =
-        case {rooms, property_cover} do
-          {[], nil} ->
-            [
-              %{
-                name: property.title,
-                image: "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=1200&q=80",
-                note: property.location,
-                unit_name: property.title,
-                status: nil
-              }
-            ]
-
-          {[], image_url} ->
-            [
-              %{
-                name: property.title,
-                image: image_url,
-                note: property.location,
-                unit_name: property.title,
-                status: nil
-              }
-            ]
-
-          {unit_rooms, image_url} when is_binary(image_url) ->
-            [
-              %{
-                name: property.title,
-                image: image_url,
-                note: property.location,
-                unit_name: property.title,
-                status: nil
-              }
-              | unit_rooms
-            ]
-
-          {unit_rooms, _} ->
-            unit_rooms
-        end
-
-      %{
-        id: property.id,
-        address: property.title,
-        city: property.location,
-        unit_count: length(units),
-        available_unit_count: Enum.count(units, &(&1.status in ["available", "vacant"])),
-        type: tab,
-        rooms: rooms,
-        units: units
-      }
+      units = Enum.filter(property.units, &(&1.purpose == tab))
+      public_house(property, units, tab)
     end)
+    |> Enum.reject(&(&1.units == []))
   end
 
   defp list_houses(_tab), do: []
+
+  defp list_all_houses do
+    Properties.list_public_properties()
+    |> Enum.map(&public_house(&1, &1.units, "all"))
+  end
+
+  defp public_house(property, property_units, type) do
+    units = Enum.map(property_units, &public_unit/1)
+
+    rooms =
+      Enum.flat_map(property_units, fn unit ->
+        Enum.map(unit.unit_images, fn image ->
+          %{
+            name: image.label || unit.name,
+            image: image.image_url,
+            note: image.note || "",
+            unit_name: unit.name,
+            status: public_unit_status(unit.status)
+          }
+        end)
+      end)
+
+    property_cover =
+      property.cover_image_url ||
+        case Enum.find(property.property_images, & &1.is_cover) || List.first(property.property_images) do
+          nil -> nil
+          image -> image.image_url
+        end
+
+    rooms =
+      case {rooms, property_cover} do
+        {[], nil} ->
+          [
+            %{
+              name: property.title,
+              image: "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=1200&q=80",
+              note: property.location,
+              unit_name: property.title,
+              status: nil
+            }
+          ]
+
+        {[], image_url} ->
+          [
+            %{
+              name: property.title,
+              image: image_url,
+              note: property.location,
+              unit_name: property.title,
+              status: nil
+            }
+          ]
+
+        {unit_rooms, image_url} when is_binary(image_url) ->
+          [
+            %{
+              name: property.title,
+              image: image_url,
+              note: property.location,
+              unit_name: property.title,
+              status: nil
+            }
+            | unit_rooms
+          ]
+
+        {unit_rooms, _} ->
+          unit_rooms
+      end
+
+    %{
+      id: property.id,
+      address: property.title,
+      city: property.location,
+      unit_count: length(units),
+      available_unit_count: Enum.count(units, &(&1.status in ["available", "vacant"])),
+      type: type,
+      rooms: rooms,
+      units: units
+    }
+  end
 
   defp public_unit(unit) do
     images =

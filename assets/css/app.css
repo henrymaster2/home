@@ -66,11 +66,11 @@ body {
   font-family: 'Plus Jakarta Sans', sans-serif;
   font-style: normal;
   font-weight: 800;
-  font-size: clamp(1.65rem, 6vw, 2.25rem);
+  font-size: clamp(2rem, 8vw, 2.75rem);
   line-height: 1;
   display: inline-block;
   white-space: nowrap;
-  letter-spacing: -0.055em;
+  letter-spacing: 0.12em;
   border: 0;
 }
 
