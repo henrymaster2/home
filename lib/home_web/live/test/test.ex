@@ -10,10 +10,25 @@ defmodule HomeWeb.Text.Test do
   ]
 
   @impl true
-  def mount(_params, _session, socket) do
-    tab = "airbnb"
-    houses = list_houses(tab)
+  def mount(params, _session, socket) do
     searchable_houses = list_all_houses()
+    shared_property_id = parse_id(params["property_id"])
+    shared_property = Enum.find(searchable_houses, &(&1.id == shared_property_id))
+
+    tab =
+      cond do
+        params["tab"] in ["airbnb", "rent", "buy"] -> params["tab"]
+        shared_property ->
+          case Enum.find(shared_property.units, &(&1.purpose in ["airbnb", "rent", "buy"])) do
+            %{purpose: purpose} -> purpose
+            _ -> "airbnb"
+          end
+
+        true -> "airbnb"
+      end
+
+    houses = list_houses(tab)
+    shared_house = Enum.find(houses, &(&1.id == shared_property_id))
 
     {:ok,
      assign(socket,
@@ -35,11 +50,20 @@ defmodule HomeWeb.Text.Test do
        show_search: false,
        search_query: "",
        # :feed (small cards) or :tiktok (snap scroll)
-       view_mode: :feed,
+       view_mode: if(shared_house, do: :tiktok, else: :feed),
        # Tracks active property when expanded
-       selected_house_id: nil
+       selected_house_id: if(shared_house, do: shared_house.id, else: nil)
      )}
   end
+
+  defp parse_id(value) when is_binary(value) do
+    case Integer.parse(value) do
+      {id, ""} -> id
+      _ -> nil
+    end
+  end
+
+  defp parse_id(_value), do: nil
 
   @impl true
   def handle_event("select_house", %{"id" => id}, socket) do
