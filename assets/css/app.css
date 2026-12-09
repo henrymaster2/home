@@ -140,6 +140,7 @@ body {
   border-radius: 50%;
   background: rgb(255 255 255 / 70%);
   color: #172033;
+  animation: home-loading-breathe 1.8s ease-in-out infinite;
 }
 
 .home-loading-logo svg {
@@ -207,6 +208,11 @@ html.dark-theme .home-loading-caption {
     backdrop-filter: none;
   }
 
+  html.dark-theme .home-loading-content {
+    border: 0;
+    background: transparent;
+  }
+
   .home-loading-logo {
     width: 3.5rem;
   }
@@ -222,8 +228,17 @@ html.dark-theme .home-loading-caption {
   }
 }
 
+@keyframes home-loading-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.035); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .home-loading-logo::before {
+    animation: none;
+  }
+
+  .home-loading-logo {
     animation: none;
   }
 }
