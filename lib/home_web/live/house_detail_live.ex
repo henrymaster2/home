@@ -9,7 +9,7 @@ defmodule HomeWeb.HouseDetailLive do
 
   def render(assigns) do
     ~H"""
-    <div class="min-h-screen --glass-bg: rgba(10, 10, 10, 0.70) ">House Detail</div>
+    <div class="min-h-[100dvh] --glass-bg: rgba(10, 10, 10, 0.70) ">House Detail</div>
     """
   end
 end

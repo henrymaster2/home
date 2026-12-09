@@ -21,7 +21,6 @@ defmodule HomeWeb.Text.Test do
        houses: houses,
        tabs: @tabs,
        active_tab: tab,
-       theme: "light",
        show_modal: false,
        gallery_house_id: nil,
        selected_unit_view: nil,
@@ -153,7 +152,7 @@ defmodule HomeWeb.Text.Test do
     {:noreply,
      socket
      |> assign(:theme, new_theme)
-     |> push_event("set_global_theme", %{theme: new_theme})}
+     |> push_event("set-theme", %{theme: new_theme})}
   end
 
   @impl true
@@ -545,7 +544,7 @@ defmodule HomeWeb.Text.Test do
             <div class="min-w-0">
               <div class="flex items-start justify-between gap-2">
                 <h4 class="truncate text-sm font-bold" style="color: var(--color-text)">
-                  {unit.name}
+                  {String.upcase(unit.name)}
                 </h4>
                 <span class={"shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase #{unit_status_class(unit.status)}"}>
                   {unit.status}
@@ -672,7 +671,7 @@ defmodule HomeWeb.Text.Test do
     ~H"""
     <!-- Center Header -->
     <div
-      class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex w-[min(92vw,34rem)] flex-col items-center gap-3"
+      class="fixed top-[max(1rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-50 flex w-[min(92vw,34rem)] flex-col items-center gap-3"
       id="app-header"
     >
       <div class="flex items-center" id="app-brand">
@@ -934,7 +933,7 @@ defmodule HomeWeb.Text.Test do
         ) %>
       <div
         id="unit-detail-overlay"
-        class="fixed inset-0 z-80 flex items-center justify-center p-2 md:p-4"
+        class="fixed inset-0 z-80 flex items-center justify-center p-[3px]"
         style={
           if @theme == "dark",
             do: "background: rgba(0,0,0,0.72); backdrop-filter: blur(14px);",
@@ -947,7 +946,7 @@ defmodule HomeWeb.Text.Test do
           role="dialog"
           aria-modal="true"
           aria-label={"Details for #{selected_unit.name}"}
-          class="glass-panel flex h-[100dvh] max-h-[100dvh] w-full max-w-6xl flex-col overflow-hidden rounded-none border shadow-2xl md:h-[94dvh] md:max-h-[94dvh] md:rounded-3xl"
+          class="glass-panel flex h-[calc(100dvh-6px)] max-h-[calc(100dvh-6px)] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border shadow-2xl"
           style={
             if @theme == "dark",
               do: "--color-text: #f8fafc; --color-text-dim: #cbd5e1;",
@@ -956,15 +955,26 @@ defmodule HomeWeb.Text.Test do
           phx-click=""
         >
           <header
-            class="flex shrink-0 items-center justify-between gap-3 border-b p-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:gap-4 md:p-5"
+            class="flex shrink-0 items-center justify-between gap-3 border-b p-3 pt-[max(1rem,env(safe-area-inset-top))] md:gap-4 md:p-5 md:pt-[max(1rem,env(safe-area-inset-top))]"
             style="border-color: var(--glass-border)"
           >
             <div class="flex min-w-0 items-center gap-3">
               <span
-                class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border"
-                style="border-color: color-mix(in srgb, var(--accent-1) 28%, transparent); background: color-mix(in srgb, var(--accent-1) 12%, transparent); color: var(--accent-1);"
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                style="background: color-mix(in srgb, var(--accent-1) 15%, transparent); color: var(--accent-1);"
               >
-                <.icon name="hero-home-modern" class="h-5 w-5" />
+                <svg
+                  class="h-5 w-5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />
+                </svg>
               </span>
               <div class="min-w-0">
                 <p
@@ -977,7 +987,7 @@ defmodule HomeWeb.Text.Test do
                   class="truncate text-xl font-extrabold leading-tight tracking-tight md:text-2xl"
                   style="color: var(--color-text)"
                 >
-                  {selected_unit.name}
+                  {String.upcase(selected_unit.name)}
                 </h2>
                 <p class="mt-1 truncate text-[11px]" style="color: var(--color-text-dim)">
                   {selected_house.address} · {selected_house.city}
@@ -1032,7 +1042,18 @@ defmodule HomeWeb.Text.Test do
                     style="color: var(--color-text-dim)"
                   >
                     <div>
-                      <.icon name="hero-home-modern" class="mb-3 h-10 w-10" />
+                      <svg
+                        class="mb-3 h-10 w-10"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />
+                      </svg>
                       <p>No photos have been added for this unit yet.</p>
                     </div>
                   </div>
@@ -1065,7 +1086,7 @@ defmodule HomeWeb.Text.Test do
                         >
                           {if image.label && String.trim(image.label) != "",
                             do: image.label,
-                            else: selected_unit.name}
+                            else: String.upcase(selected_unit.name)}
                         </p>
                         <p class="line-clamp-3 text-xs leading-relaxed text-white md:text-sm">
                           {if image.note && String.trim(image.note) != "",
@@ -1146,7 +1167,18 @@ defmodule HomeWeb.Text.Test do
                           />
                         <% else %>
                           <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/5">
-                            <.icon name="hero-home" class="h-5 w-5" />
+                            <svg
+                              class="h-5 w-5"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="1.8"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />
+                            </svg>
                           </span>
                         <% end %>
                         <span class="min-w-0">
@@ -1154,7 +1186,7 @@ defmodule HomeWeb.Text.Test do
                             class="block truncate text-xs font-semibold"
                             style="color: var(--color-text)"
                           >
-                            {unit.name}
+                            {String.upcase(unit.name)}
                           </span>
                           <span
                             class="block truncate text-[10px] capitalize"
@@ -1436,7 +1468,7 @@ defmodule HomeWeb.Text.Test do
           </div>
 
           <footer
-            class="shrink-0 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:p-4"
+            class="shrink-0 border-t p-2 pb-[max(1rem,env(safe-area-inset-bottom))] md:p-3 md:pb-[max(1rem,env(safe-area-inset-bottom))]"
             style="border-color: var(--glass-border)"
           >
             <button
@@ -1444,8 +1476,8 @@ defmodule HomeWeb.Text.Test do
               type="button"
               phx-click="book_unit"
               disabled={!can_book}
-              class="w-full rounded-xl px-6 py-3.5 text-sm font-bold text-white transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
-              style="background: linear-gradient(135deg, var(--accent-1), var(--accent-2));"
+              class="flex min-h-11 w-full items-center justify-center rounded-2xl border px-6 py-2.5 text-sm font-semibold transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+              style="border-color: var(--glass-border); background: color-mix(in srgb, var(--accent-1) 6%, transparent); color: var(--color-text);"
             >
               Request to Book
             </button>
@@ -1846,7 +1878,7 @@ defmodule HomeWeb.Text.Test do
 
             <%= if index < 4 do %>
               <!-- Desktop: Split View -->
-              <div class="absolute inset-x-0 top-28 bottom-24 z-10 hidden  items-stretch justify-center gap-8 px-10 md:flex">
+              <div class="absolute inset-x-0 top-[6.75rem] bottom-[5.25rem] z-10 hidden items-stretch justify-center gap-8 px-10 md:flex">
                 <!-- Left: Carousel Card -->
                 <div
                   id={"property-photo-gallery-desktop-#{house.id}"}
@@ -2097,7 +2129,6 @@ defmodule HomeWeb.Text.Test do
                     style="color: var(--color-text-dim)"
                   >
                     <span>{house.unit_count} units</span>
-                    <span>{house.available_unit_count} available</span>
                   </div>
 
                   {render_unit_cards(%{
@@ -2145,7 +2176,7 @@ defmodule HomeWeb.Text.Test do
                 </div>
               </div>
               <!-- Mobile: Stacked Card -->
-              <div class="absolute inset-x-0 top-28 bottom-24 z-10 flex items-stretch p-4 pointer-events-none md:hidden">
+              <div class="absolute inset-x-0 top-[6.75rem] bottom-20 z-10 flex items-stretch p-3 pointer-events-none md:hidden">
                 <div class="glass-panel mx-auto flex h-full w-full max-w-md flex-col overflow-y-auto overscroll-y-auto touch-pan-y rounded-3xl pointer-events-auto">
                   <%!-- Carousel --%>
                   <div
@@ -2396,7 +2427,6 @@ defmodule HomeWeb.Text.Test do
                       style="color: var(--color-text-dim)"
                     >
                       <span>{house.unit_count} units</span>
-                      <span>{house.available_unit_count} available</span>
                     </div>
 
                     {render_unit_cards(%{
@@ -2576,7 +2606,6 @@ defmodule HomeWeb.Text.Test do
         -webkit-backdrop-filter: blur(18px) saturate(145%);
       }
       .house-section {
-        height: 100vh;
         height: 100dvh;
         width: 100%;
         scroll-snap-align: start;
@@ -2584,7 +2613,7 @@ defmodule HomeWeb.Text.Test do
         position: relative;
       }
       .property-bottom-nav {
-        bottom: max(0.75rem, env(safe-area-inset-bottom));
+        bottom: max(1rem, env(safe-area-inset-bottom));
         width: min(92vw, 24rem);
         gap: clamp(0.125rem, 1vw, 0.25rem);
         padding: clamp(0.375rem, 1.8vw, 0.5rem);
@@ -2754,6 +2783,28 @@ defmodule HomeWeb.Text.Test do
       }
       .room-copy-enter {
         animation: room-copy-enter 350ms ease-out both;
+      }
+      .house-finder button[class*="bg-pink"],
+      .house-finder button[class*="bg-rose"],
+      .house-finder button[class*="bg-fuchsia"],
+      .house-finder button[class*="bg-purple"],
+      .house-finder button[style*="linear-gradient"]:not(#book-unit-button) {
+        background: #111111 !important;
+        background-image: none !important;
+        color: #ffffff !important;
+        border-color: #111111 !important;
+        box-shadow: none !important;
+      }
+      .house-finder.dark-theme button[class*="bg-pink"],
+      .house-finder.dark-theme button[class*="bg-rose"],
+      .house-finder.dark-theme button[class*="bg-fuchsia"],
+      .house-finder.dark-theme button[class*="bg-purple"],
+      .house-finder.dark-theme button[style*="linear-gradient"]:not(#book-unit-button) {
+        background: #080b14 !important;
+        background-image: none !important;
+        color: #ffffff !important;
+        border-color: #00f0ff !important;
+        box-shadow: none !important;
       }
     </style>
     """

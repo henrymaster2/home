@@ -11,7 +11,6 @@ defmodule HomeWeb.Text.Pass do
 
     {:ok,
      socket
-     |> assign(:theme, "dark")
      |> assign(:show_password, false)
      |> assign(:password, nil)
      |> assign(:show_confirmation, false)
@@ -51,7 +50,7 @@ defmodule HomeWeb.Text.Pass do
     {:noreply,
      socket
      |> assign(:theme, theme)
-     |> push_event("set_global_theme", %{theme: theme})}
+     |> push_event("set-theme", %{theme: theme})}
   end
 
   @impl true

@@ -8,7 +8,6 @@ defmodule HomeWeb.Text.Lite do
     if Accounts.super_admin?(current_user) do
       {:ok,
        socket
-       |> assign(:theme, "dark")
        |> assign(:invites, Accounts.list_admin_lite_invites())
        |> assign(:mobile_menu_open, false)
        |> assign(:generated_link, nil)
@@ -77,7 +76,7 @@ defmodule HomeWeb.Text.Lite do
     {:noreply,
      socket
      |> assign(:theme, new_theme)
-     |> push_event("set_global_theme", %{theme: new_theme})}
+     |> push_event("set-theme", %{theme: new_theme})}
   end
 
   @impl true
@@ -130,14 +129,14 @@ defmodule HomeWeb.Text.Lite do
       id="lite-admin"
       phx-hook="HouseFinder"
       class={[
-        "min-h-screen transition-colors duration-200 font-sans",
+        "min-h-[100dvh] transition-colors duration-200 font-sans",
         @theme == "dark" && "bg-slate-950 text-slate-100",
         @theme == "light" && "bg-slate-50 text-slate-800"
       ]}
     >
       <!-- Top Header / Bar -->
       <header class={[
-        "sticky top-0 z-30 border-b px-4 sm:px-6 py-3 flex items-center justify-between backdrop-blur-md",
+        "sticky top-0 z-30 border-b px-4 sm:px-6 py-3 pt-[max(1rem,env(safe-area-inset-top))] flex items-center justify-between backdrop-blur-md",
         @theme == "dark" && "bg-slate-900/80 border-slate-800",
         @theme == "light" && "bg-white/80 border-slate-200"
       ]}>
@@ -213,7 +212,7 @@ defmodule HomeWeb.Text.Lite do
       <div class="flex">
         <!-- Desktop Sidebar -->
         <aside class={[
-          "hidden md:block w-64 min-h-[calc(100vh-57px)] border-r p-4 space-y-1 shrink-0",
+        "hidden md:block w-64 min-h-[calc(100dvh-57px)] border-r p-4 space-y-1 shrink-0",
           @theme == "dark" && "bg-slate-900/50 border-slate-800",
           @theme == "light" && "bg-white border-slate-200"
         ]}>

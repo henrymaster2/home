@@ -9,7 +9,6 @@ defmodule HomeWeb.Lite.Register do
 
     socket =
       socket
-      |> assign(:theme, "dark")
       |> assign(:step, 1)
       |> assign(:mobile_steps_open, false)
       |> assign(:request_submitted, false)
@@ -125,7 +124,7 @@ defmodule HomeWeb.Lite.Register do
     {:noreply,
      socket
      |> assign(:theme, new_theme)
-     |> push_event("set_global_theme", %{theme: new_theme})}
+     |> push_event("set-theme", %{theme: new_theme})}
   end
 
 
@@ -717,7 +716,7 @@ defp normalize_bool(_), do: false
   @impl true
   def render(assigns) do
     ~H"""
-    <div id="both-register" phx-hook="HouseFinder" data-theme={@theme} class="min-h-screen">
+    <div id="both-register" phx-hook="HouseFinder" data-theme={@theme} class="min-h-[100dvh]">
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link
         href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&display=swap"
@@ -831,7 +830,7 @@ defp normalize_bool(_), do: false
         .file-drop:hover { border-color: var(--accent); }
       </style>
 
-      <div class="kyc-page min-h-screen flex items-center justify-center overflow-x-hidden p-3 sm:p-8">
+      <div class="kyc-page min-h-[100dvh] flex items-center justify-center overflow-x-hidden px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:p-8">
         <div class="w-full max-w-4xl min-w-0">
           <%= case @invite_status do %>
             <% :valid -> %>

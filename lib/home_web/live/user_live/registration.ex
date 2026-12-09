@@ -55,7 +55,7 @@ defmodule HomeWeb.UserLive.Registration do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+    <div class="min-h-[100dvh] bg-slate-900 flex items-center justify-center p-4">
       <div class="w-full max-w-md bg-slate-800 p-8 flex flex-col gap-4 rounded-2xl shadow-2xl">
         <p class="font-semibold font-sans text-cyan-50 text-xl text-center">
           Welcome, create new account

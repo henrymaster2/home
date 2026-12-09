@@ -52,8 +52,7 @@ defmodule HomeWeb.Process.Text do
        :latest_unread_section,
        latest_unread_section(unread_message_counts(chat_messages), chat_sections)
      )
-     |> assign(:message_text, "")
-     |> assign(:theme, "light")}
+     |> assign(:message_text, "")}
   end
 
   @impl true
@@ -166,7 +165,7 @@ defmodule HomeWeb.Process.Text do
     {:noreply,
      socket
      |> assign(:theme, new_theme)
-     |> push_event("set_global_theme", %{theme: new_theme})}
+     |> push_event("set-theme", %{theme: new_theme})}
   end
 
   @impl true
@@ -254,8 +253,8 @@ defmodule HomeWeb.Process.Text do
           @theme == "light" && "bg-[#f8fafc] text-slate-900"
         ]}
       >
-        <div class="min-h-screen">
-          <div class="mx-auto flex min-h-screen w-full max-w-5xl flex-col px-4 py-6 sm:px-6 lg:px-8">
+        <div class="min-h-[100dvh]">
+          <div class="mx-auto flex min-h-[100dvh] w-full max-w-5xl flex-col px-4 py-6 sm:px-6 lg:px-8">
             <%!-- Top Centered Branding & Header Content --%>
             <header class={[
               "relative flex flex-col items-center justify-center border-b pb-6 text-center",
@@ -1027,7 +1026,7 @@ defmodule HomeWeb.Process.Text do
             </div>
 
             <%!-- Responsive Floating Chat Button --%>
-            <div class="fixed bottom-4 right-4 z-40 sm:bottom-6 sm:right-6">
+            <div class="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-40 sm:bottom-[max(1.5rem,env(safe-area-inset-bottom))] sm:right-6">
               <button
                 type="button"
                 phx-click="toggle_chat"

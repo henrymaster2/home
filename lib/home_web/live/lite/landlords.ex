@@ -49,8 +49,7 @@ defmodule HomeWeb.Lite.Landlords do
      |> assign(:mobile_sidebar_open, false)
      |> assign(:active_right_tab, "details")
      |> assign(:mock_listings, @mock_listings)
-     |> assign(:theme, "light")
-     |> assign(:dark_mode, false)}
+     |> assign(:dark_mode, socket.assigns.theme == "dark")}
   end
 
   @impl true
@@ -93,7 +92,7 @@ defmodule HomeWeb.Lite.Landlords do
      socket
      |> assign(:theme, new_theme)
      |> assign(:dark_mode, new_theme == "dark")
-     |> push_event("set_global_theme", %{theme: new_theme})}
+     |> push_event("set-theme", %{theme: new_theme})}
   end
 
   @impl true
@@ -229,16 +228,16 @@ defmodule HomeWeb.Lite.Landlords do
       <div
         id="lite-landlords"
         phx-hook="HouseFinder"
-        class={["flex min-h-screen flex-col font-sans", @theme == "dark" && "dark"]}
+        class={["flex min-h-[100dvh] flex-col font-sans", @theme == "dark" && "dark"]}
       >
         <div class={[
-          "flex min-h-screen flex-col font-sans transition-colors",
+          "flex min-h-[100dvh] flex-col font-sans transition-colors",
           @theme == "dark" && "bg-slate-900 text-slate-100",
           @theme != "dark" && "bg-slate-50 text-slate-800"
         ]}>
           <!-- Header -->
           <header class={[
-            "sticky top-0 z-30 border-b px-4 py-4 lg:px-8 transition-colors",
+            "sticky top-0 z-30 border-b px-4 py-4 pt-[max(1rem,env(safe-area-inset-top))] lg:px-8 transition-colors",
             @theme == "dark" && "border-slate-800 bg-slate-900 text-white",
             @theme != "dark" && "border-slate-200 bg-white text-slate-900"
           ]}>

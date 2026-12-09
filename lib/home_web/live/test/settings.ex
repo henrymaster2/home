@@ -11,7 +11,6 @@ defmodule HomeWeb.Text.Settings do
 
     {:ok,
      socket
-     |> assign(:theme, "light")
      |> assign(:active_modal, nil)
      |> assign(:settings_user, settings_user)}
   end
@@ -23,7 +22,7 @@ defmodule HomeWeb.Text.Settings do
     {:noreply,
      socket
      |> assign(:theme, theme)
-     |> push_event("set_global_theme", %{theme: theme})}
+     |> push_event("set-theme", %{theme: theme})}
   end
 
   def handle_event("restore_theme", %{"theme" => theme}, socket)
@@ -50,7 +49,7 @@ defmodule HomeWeb.Text.Settings do
         phx-window-keydown="close_modal"
         phx-key="Escape"
         class={[
-          "house-finder relative isolate min-h-[100svh] overflow-y-auto px-4 pb-32 pt-8 transition-colors sm:px-6 sm:py-12",
+          "house-finder relative isolate min-h-[100dvh] overflow-y-auto px-4 pb-[max(8rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] transition-colors sm:px-6 sm:py-12",
           if(@theme == "dark",
             do: "dark-theme text-slate-100",
             else: "text-slate-900"
@@ -207,7 +206,7 @@ defmodule HomeWeb.Text.Settings do
         <nav
           id="settings-bottom-nav"
           aria-label="Settings actions"
-          class="bottom-nav-glass fixed bottom-4 left-1/2 z-40 flex w-[min(94vw,28rem)] -translate-x-1/2 items-stretch justify-around gap-1 rounded-3xl p-2 shadow-2xl"
+          class="bottom-nav-glass fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-40 flex w-[min(94vw,28rem)] -translate-x-1/2 items-stretch justify-around gap-1 rounded-3xl p-2 shadow-2xl"
         >
           <button
             id="settings-nav-current"

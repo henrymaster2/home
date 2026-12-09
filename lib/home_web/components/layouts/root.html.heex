@@ -1,9 +1,17 @@
 <!DOCTYPE html>
-<html lang="en">
+<html
+  lang="en"
+  class={if @theme == "dark", do: "dark dark-theme", else: nil}
+  data-theme={@theme}
+>
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="csrf-token" content={get_csrf_token()} />
+    <meta
+      name="theme-color"
+      content={if @theme == "dark", do: "#0a0f12", else: "#ffffff"}
+    />
     <meta
       name="description"
       content="Discover homes to rent, buy, and book for short stays with HOME. Browse property listings and find your next place."
@@ -33,13 +41,61 @@
     />
     <script>
       (() => {
-        const theme = localStorage.getItem("theme") || "dark"
+        const root = document.documentElement
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content
+        const themeColor = document.querySelector('meta[name="theme-color"]')
+        const isTheme = theme => theme === "light" || theme === "dark"
+        const systemTheme = () =>
+          window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light"
 
-        if (theme === "dark") {
-          document.documentElement.classList.add("dark-theme")
-        } else {
-          document.documentElement.classList.remove("dark-theme")
+        const applyTheme = (theme, persist = true) => {
+          if (!isTheme(theme)) return
+
+          root.classList.toggle("dark", theme === "dark")
+          root.classList.toggle("dark-theme", theme === "dark")
+          root.dataset.theme = theme
+          if (themeColor) themeColor.content = theme === "dark" ? "#0a0f12" : "#ffffff"
+
+          if (persist) {
+            localStorage.setItem("theme", theme)
+            localStorage.setItem("phx:theme", theme)
+
+            if (csrfToken) {
+              const body = new URLSearchParams({theme, _csrf_token: csrfToken})
+              fetch("/theme", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {"content-type": "application/x-www-form-urlencoded"},
+                body
+              }).catch(() => {})
+            }
+          }
         }
+
+        const sessionTheme = isTheme(root.dataset.theme) ? root.dataset.theme : null
+        const savedTheme = localStorage.getItem("theme") || localStorage.getItem("phx:theme")
+        const initialTheme = isTheme(savedTheme)
+          ? savedTheme
+          : sessionTheme
+            ? sessionTheme
+            : systemTheme()
+
+        applyTheme(initialTheme, initialTheme !== sessionTheme)
+
+        const handleThemeChange = event => {
+          const selected = event.target?.dataset?.phxTheme || event.detail?.theme
+          applyTheme(selected === "system" ? systemTheme() : selected)
+        }
+
+        window.addEventListener("phx:set-theme", handleThemeChange)
+        window.addEventListener("phx:set_global_theme", handleThemeChange)
+        window.addEventListener("storage", event => {
+          if (event.key === "theme" || event.key === "phx:theme") {
+            applyTheme(isTheme(event.newValue) ? event.newValue : systemTheme(), false)
+          }
+        })
       })()
     </script>
 
@@ -48,34 +104,7 @@
     <script defer phx-track-static type="text/javascript" src={~p"/assets/js/app.js"}>
     </script>
 
-    <script>
-      (() => {
-        const setTheme = (theme) => {
-          if (theme === "system") {
-            localStorage.removeItem("phx:theme");
-            document.documentElement.removeAttribute("data-theme");
-          } else {
-            localStorage.setItem("phx:theme", theme);
-            document.documentElement.setAttribute("data-theme", theme);
-          }
-        };
-
-        if (!document.documentElement.hasAttribute("data-theme")) {
-          setTheme(localStorage.getItem("phx:theme") || "system");
-        }
-
-        window.addEventListener(
-          "storage",
-          (e) => e.key === "phx:theme" && setTheme(e.newValue || "system")
-        );
-
-        window.addEventListener(
-          "phx:set-theme",
-          (e) => setTheme(e.target.dataset.phxTheme)
-        );
-      })();
-    </script>
-    <link rel="manifest" href="/manifest.json" /> <meta name="theme-color" content="#0f172a" />
+    <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/images/icon-192.png" />
   </head>
 
@@ -89,10 +118,30 @@
       aria-label="Loading HOME"
     >
       <div class="home-loading-content">
-        <div class="home-loading-logo" aria-hidden="true">
-          <span>H</span>
+        <div class="home-loading-logo" role="img" aria-label="HOME">
+          <svg viewBox="0 0 100 100" fill="none" aria-hidden="true">
+            <path
+              d="M18 42 49 20l33 23M70 28V17h8v17M31 43v12m38-12v12M40 42h20v14H40z"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path d="M23 59c15-6 39-6 54 0" stroke="currentColor" stroke-width="1.8" />
+            <text
+              x="50"
+              y="76"
+              fill="currentColor"
+              text-anchor="middle"
+              font-family="Plus Jakarta Sans, sans-serif"
+              font-size="11"
+              font-weight="700"
+              letter-spacing="3"
+            >HOME</text>
+            <path d="M30 84h14m12 0h14" stroke="currentColor" stroke-width="1.2" />
+            <path d="m50 80 1.5 3.1 3.5.5-2.5 2.4.6 3.5-3.1-1.7-3.1 1.7.6-3.5-2.5-2.4 3.5-.5z" fill="currentColor" />
+          </svg>
         </div>
-        <span class="home-loading-wordmark">HOME</span>
         <span class="home-loading-caption">Getting things ready</span>
       </div>
     </div>

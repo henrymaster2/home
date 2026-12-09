@@ -66,8 +66,8 @@ defmodule HomeWeb.Layouts do
       </div>
     </header>
 
-    <main class={if(@full_screen, do: "min-h-screen w-full", else: "px-4 py-20 sm:px-6 lg:px-8")}>
-      <div class={if(@full_screen, do: "min-h-screen w-full", else: "mx-auto max-w-2xl space-y-4")}>
+    <main class={if(@full_screen, do: "min-h-[100dvh] w-full", else: "px-4 py-20 sm:px-6 lg:px-8")}>
+      <div class={if(@full_screen, do: "min-h-[100dvh] w-full", else: "mx-auto max-w-2xl space-y-4")}>
         {render_slot(@inner_block)}
       </div>
     </main>
@@ -139,16 +139,16 @@ defmodule HomeWeb.Layouts do
 
       <button
         class="flex p-2 cursor-pointer w-1/3"
-        phx-click={JS.dispatch("phx:set-theme")}
-        data-phx-theme="light"
+        phx-click="set_theme"
+        phx-value-theme="light"
       >
         <.icon name="hero-sun-micro" class="size-4 opacity-75 hover:opacity-100" />
       </button>
 
       <button
         class="flex p-2 cursor-pointer w-1/3"
-        phx-click={JS.dispatch("phx:set-theme")}
-        data-phx-theme="dark"
+        phx-click="set_theme"
+        phx-value-theme="dark"
       >
         <.icon name="hero-moon-micro" class="size-4 opacity-75 hover:opacity-100" />
       </button>

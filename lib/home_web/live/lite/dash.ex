@@ -19,7 +19,6 @@ defmodule HomeWeb.Lite.DashboardLive do
 
       socket =
         socket
-        |> assign(:theme, "dark")
         |> assign(:page_title, "Dashboard")
         |> assign(:active_tab, "overview")
         |> assign(:landlords, verification_requests)
@@ -62,7 +61,7 @@ defmodule HomeWeb.Lite.DashboardLive do
     {:noreply,
      socket
      |> assign(:theme, new_theme)
-     |> push_event("set_global_theme", %{theme: new_theme})}
+     |> push_event("set-theme", %{theme: new_theme})}
   end
 
   @impl true
@@ -230,9 +229,9 @@ end
       style={
         if @theme == "light",
           do:
-            "font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; --bg: #f8fafc; --bg-card: #ffffff; --bg-card-hover: #f1f5f9; --accent-purple: #6d28d9; --accent-purple-light: #7c3aed; --accent-purple-glow: rgba(109, 40, 217, 0.12); --text-main: #0f172a; --text-muted: #64748b; --border: rgba(0, 0, 0, 0.08); --border-accent: rgba(109, 40, 217, 0.25); background-color: var(--bg); color: var(--text-main); min-height: 100vh; position: relative;",
+            "font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; --bg: #f8fafc; --bg-card: #ffffff; --bg-card-hover: #f1f5f9; --accent-purple: #6d28d9; --accent-purple-light: #7c3aed; --accent-purple-glow: rgba(109, 40, 217, 0.12); --text-main: #0f172a; --text-muted: #64748b; --border: rgba(0, 0, 0, 0.08); --border-accent: rgba(109, 40, 217, 0.25); background-color: var(--bg); color: var(--text-main); min-height: 100dvh; position: relative;",
           else:
-            "font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; --bg: #090d16; --bg-card: rgba(15, 23, 42, 0.75); --bg-card-hover: rgba(30, 41, 59, 0.8); --accent-purple: #6d28d9; --accent-purple-light: #8b5cf6; --accent-purple-glow: rgba(109, 40, 217, 0.25); --text-main: #f8fafc; --text-muted: #94a3b8; --border: rgba(255, 255, 255, 0.08); --border-accent: rgba(139, 92, 246, 0.3); background-color: var(--bg); color: var(--text-main); min-height: 100vh; position: relative;"
+            "font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; --bg: #090d16; --bg-card: rgba(15, 23, 42, 0.75); --bg-card-hover: rgba(30, 41, 59, 0.8); --accent-purple: #6d28d9; --accent-purple-light: #8b5cf6; --accent-purple-glow: rgba(109, 40, 217, 0.25); --text-main: #f8fafc; --text-muted: #94a3b8; --border: rgba(255, 255, 255, 0.08); --border-accent: rgba(139, 92, 246, 0.3); background-color: var(--bg); color: var(--text-main); min-height: 100dvh; position: relative;"
       }
     >
       <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -246,9 +245,9 @@ end
       <div style="position: fixed; border-radius: 50%; filter: blur(120px); pointer-events: none; z-index: 0; width: 600px; height: 600px; bottom: -150px; right: -100px; background: rgba(88, 28, 135, 0.25);">
       </div>
 
-      <div class="relative z-10 flex flex-col lg:flex-row min-h-screen">
+      <div class="relative z-10 flex flex-col lg:flex-row min-h-[100dvh]">
         <header
-          class="lg:hidden sticky top-0 z-40 px-4 py-3 flex items-center justify-between border-b border-[var(--border)]"
+          class="lg:hidden sticky top-0 z-40 px-4 py-3 pt-[max(1rem,env(safe-area-inset-top))] flex items-center justify-between border-b border-[var(--border)]"
           style="background: var(--bg-card); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--border); box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.3);"
         >
           <div class="flex items-center gap-3">
@@ -304,7 +303,7 @@ end
 
         <aside
           class={[
-            "fixed lg:sticky top-0 left-0 z-50 lg:z-auto w-[280px] lg:w-64 p-5 flex flex-col justify-between shrink-0 h-screen border-r border-[var(--border)] transition-transform duration-300 ease-in-out",
+            "fixed lg:sticky top-0 left-0 z-50 lg:z-auto w-[280px] lg:w-64 p-5 flex flex-col justify-between shrink-0 h-dvh border-r border-[var(--border)] transition-transform duration-300 ease-in-out",
             if(@mobile_menu_open, do: "translate-x-0", else: "-translate-x-full lg:translate-x-0")
           ]}
           style="background: var(--bg-card); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--border); box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.3);"

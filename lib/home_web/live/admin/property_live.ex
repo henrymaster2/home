@@ -163,9 +163,9 @@ defmodule HomeWeb.Admin.PropertyLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="flex flex-col lg:flex-row min-h-screen bg-zinc-950 text-zinc-100 font-sans antialiased selection:bg-blue-600/30 selection:text-blue-200">
+    <div class="flex flex-col lg:flex-row min-h-[100dvh] bg-zinc-950 text-zinc-100 font-sans antialiased selection:bg-blue-600/30 selection:text-blue-200">
       <% # Mobile Top Header %>
-      <header class="bg-zinc-900/90 backdrop-blur-md border-b border-zinc-800/80 px-6 py-4 flex lg:hidden justify-between items-center sticky top-0 z-40">
+      <header class="bg-zinc-900/90 backdrop-blur-md border-b border-zinc-800/80 px-6 py-4 pt-[max(1rem,env(safe-area-inset-top))] flex lg:hidden justify-between items-center sticky top-0 z-40">
         <h1 class="text-base font-bold text-white flex items-center gap-2 tracking-tight">
           <span class="text-blue-500 text-lg">🏠</span> Host Portal
         </h1>
@@ -178,7 +178,7 @@ defmodule HomeWeb.Admin.PropertyLive do
       </header>
 
       <% # Sidebar Navigation %>
-      <aside class={"fixed inset-y-0 left-0 w-64 bg-zinc-900 border-r border-zinc-800/50 flex flex-col justify-between transform transition-transform duration-300 ease-in-out z-30 lg:translate-x-0 lg:static lg:h-screen #{if @mobile_menu_open, do: "translate-x-0 pt-16 lg:pt-0", else: "-translate-x-full"}"}>
+      <aside class={"fixed inset-y-0 left-0 w-64 bg-zinc-900 border-r border-zinc-800/50 flex flex-col justify-between transform transition-transform duration-300 ease-in-out z-30 lg:translate-x-0 lg:static lg:h-dvh #{if @mobile_menu_open, do: "translate-x-0 pt-16 lg:pt-0", else: "-translate-x-full"}"}>
         <div>
           <div class="hidden lg:flex p-6 border-b border-zinc-800/40">
             <h1 class="text-lg font-extrabold text-white flex items-center gap-2.5 tracking-tight">
@@ -226,7 +226,7 @@ defmodule HomeWeb.Admin.PropertyLive do
       </aside>
 
       <% # Main UI Body Viewport %>
-      <main class="flex-1 flex flex-col lg:h-screen lg:overflow-y-auto">
+      <main class="flex-1 flex flex-col lg:h-dvh lg:overflow-y-auto">
         <header class="bg-zinc-900/40 border-b border-zinc-800/60 px-8 py-5 hidden lg:flex justify-between items-center backdrop-blur-sm">
           <h2 class="text-xs font-bold uppercase tracking-widest text-zinc-400">
             Property Management Overview

@@ -6,6 +6,7 @@ defmodule HomeWeb.Router do
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session
+    plug HomeWeb.Theme
     plug :fetch_live_flash
     plug :put_root_layout, html: {HomeWeb.Layouts, :root}
     plug :protect_from_forgery
@@ -29,6 +30,7 @@ defmodule HomeWeb.Router do
     delete "/users/log_out", UserSessionController, :delete
     live "/pass", Text.Pass
     live "/verification", Lite.Register
+    post "/theme", ThemeController, :update
     get "/auth/google", GoogleAuthController, :request
     get "/auth/google/callback", GoogleAuthController, :callback
   end
@@ -61,7 +63,10 @@ defmodule HomeWeb.Router do
     pipe_through [:browser, :require_authenticated_user]
 
     live_session :require_authenticated_user,
-      on_mount: [{HomeWeb.UserAuth, :require_authenticated}] do
+      on_mount: [
+        {HomeWeb.Theme, :mount_theme},
+        {HomeWeb.UserAuth, :require_authenticated}
+      ] do
       # Admin pages
       live "/admin", Admin.DashboardLive
       live "/admin/lite", Text.Lite
@@ -83,7 +88,10 @@ defmodule HomeWeb.Router do
     pipe_through [:browser]
 
     live_session :current_user,
-      on_mount: [{HomeWeb.UserAuth, :mount_current_scope}] do
+      on_mount: [
+        {HomeWeb.Theme, :mount_theme},
+        {HomeWeb.UserAuth, :mount_current_scope}
+      ] do
       live "/", Text.Test, :index
       live "/settings", Text.Settings
       live "/client", Client

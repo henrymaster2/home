@@ -13,7 +13,6 @@ defmodule HomeWeb.Admin.DashboardLive do
        |> assign(:current_admin, current_admin)
        |> assign(:sidebar_open, false)
        |> assign(:pending_expanded, false)
-       |> assign(:theme, "dark")
        |> assign(:balance, "KES 142,500.00")
        |> assign(:system_balance, "KES 142.5k")
        |> assign(:total_revenue, "KES 88.4k")
@@ -57,7 +56,7 @@ defmodule HomeWeb.Admin.DashboardLive do
     {:noreply,
      socket
      |> assign(:theme, new_theme)
-     |> push_event("set_global_theme", %{theme: new_theme})}
+     |> push_event("set-theme", %{theme: new_theme})}
   end
 
   @impl true
@@ -73,7 +72,7 @@ defmodule HomeWeb.Admin.DashboardLive do
       id="admin-dashboard-root"
       phx-hook="HouseFinder"
       class={[
-        "min-h-screen relative overflow-x-hidden transition-colors duration-500 font-sans",
+        "min-h-[100dvh] relative overflow-x-hidden transition-colors duration-500 font-sans",
         @theme == "dark" && "dark bg-[#0a0f1e] text-slate-200",
         @theme == "light" && "bg-gray-50 text-gray-800"
       ]}
@@ -102,7 +101,7 @@ defmodule HomeWeb.Admin.DashboardLive do
 
       <%!-- Mobile Header --%>
       <div class={[
-        "lg:hidden flex items-center justify-between p-4 sticky top-0 z-40 backdrop-blur-md border-b transition-colors duration-500",
+        "lg:hidden flex items-center justify-between p-4 pt-[max(1rem,env(safe-area-inset-top))] sticky top-0 z-40 backdrop-blur-md border-b transition-colors duration-500",
         @theme == "dark" && "bg-[#0d1321]/80 border-slate-800/50",
         @theme == "light" && "bg-white/80 border-gray-200/50"
       ]}>
@@ -179,7 +178,7 @@ defmodule HomeWeb.Admin.DashboardLive do
       <div class="flex relative z-10">
         <%!-- Sidebar --%>
         <aside class={[
-          "fixed lg:sticky top-0 left-0 z-30 h-screen w-64 backdrop-blur-xl border-r transition-all duration-300 overflow-y-auto",
+          "fixed lg:sticky top-0 left-0 z-30 h-dvh w-64 backdrop-blur-xl border-r transition-all duration-300 overflow-y-auto",
           @theme == "dark" && "bg-[#0d1321]/90 border-slate-800/50",
           @theme == "light" && "bg-white/90 border-gray-200/50",
           @sidebar_open && "translate-x-0",

@@ -9,8 +9,7 @@ defmodule HomeWeb.UserLive.Login do
     socket =
       assign(socket,
         form: to_form(changeset),
-        show_password: false,
-        theme: "light"
+        show_password: false
       )
 
     {:ok, socket}

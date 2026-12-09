@@ -77,7 +77,6 @@ defmodule HomeWeb.Ownerdash do
      socket
      |> assign(
        active_tab: "overview",
-       theme: "dark",
        search_query: "",
        mobile_menu_open: false,
        properties: properties,
@@ -373,7 +372,7 @@ defmodule HomeWeb.Ownerdash do
     {:noreply,
      socket
      |> assign(:theme, theme)
-     |> push_event("set_global_theme", %{theme: theme})}
+     |> push_event("set-theme", %{theme: theme})}
   end
 
   @impl true
@@ -1217,7 +1216,7 @@ defmodule HomeWeb.Ownerdash do
       id="landlord-dashboard"
       phx-hook="HouseFinder"
       class="od-shell"
-      style={"--od-kpi-glass: #{@kpi_glass}; --od-kpi-glass-border: #{@kpi_glass_border}; --od-kpi-muted: #{@text_muted}; --od-text-primary: #{@text_primary}; --od-text-muted: #{@text_muted}; --od-border: #{@border_col}; --od-card: #{@bg_card}; --od-header-glass: #{@header_glass}; --od-header-border: #{@header_border}; --od-header-shadow: #{@header_shadow}; min-height: 100vh; display: flex; background: #{@bg_main}; color: #{@text_primary}; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; overflow-x: hidden;"}
+      style={"--od-kpi-glass: #{@kpi_glass}; --od-kpi-glass-border: #{@kpi_glass_border}; --od-kpi-muted: #{@text_muted}; --od-text-primary: #{@text_primary}; --od-text-muted: #{@text_muted}; --od-border: #{@border_col}; --od-card: #{@bg_card}; --od-header-glass: #{@header_glass}; --od-header-border: #{@header_border}; --od-header-shadow: #{@header_shadow}; min-height: 100dvh; display: flex; background: #{@bg_main}; color: #{@text_primary}; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; overflow-x: hidden;"}
     >
       <!-- RESPONSIVE CSS FOR DESKTOP, TABLET & MOBILE -->
       <style>

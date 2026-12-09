@@ -33,8 +33,7 @@ defmodule HomeWeb.Verify.Text do
      |> assign_chat_messages(admin_chat_messages(selected_landlord))
      |> assign(:message_text, "")
      |> assign(:unread_messages, %{})
-     |> assign(:approved_sections, %{})
-     |> assign(:theme, "light")}
+     |> assign(:approved_sections, %{})}
   end
 
   # pubsub helper functions
@@ -189,7 +188,7 @@ defmodule HomeWeb.Verify.Text do
     {:noreply,
      socket
      |> assign(:theme, new_theme)
-     |> push_event("set_global_theme", %{theme: new_theme})}
+     |> push_event("set-theme", %{theme: new_theme})}
   end
 
   def handle_event("restore_theme", %{"theme" => theme}, socket)
@@ -1364,7 +1363,7 @@ defmodule HomeWeb.Verify.Text do
             <% end %>
 
             <%!-- Responsive Floating Chat Button --%>
-            <div class="fixed bottom-4 right-4 z-40 sm:bottom-6 sm:right-6">
+            <div class="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-40 sm:bottom-[max(1.5rem,env(safe-area-inset-bottom))] sm:right-6">
               <button
                 type="button"
                 phx-click="toggle_chat"

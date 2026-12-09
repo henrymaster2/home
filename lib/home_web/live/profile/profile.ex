@@ -7,7 +7,7 @@ defmodule HomeWeb.ProfileLive do
 
   def render(assigns) do
     ~H"""
-    <main class="min-h-screen w-full flex items-center justify-center bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 px-5">
+    <main class="min-h-[100dvh] w-full flex items-center justify-center bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 px-5">
       <div class="w-full max-w-md">
         
     <!-- Logo / Brand -->
