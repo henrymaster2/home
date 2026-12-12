@@ -136,24 +136,43 @@ body {
   width: 4rem;
   aspect-ratio: 1;
   place-items: center;
-  border: 1px solid rgb(255 255 255 / 18%);
+  border: 1px solid rgb(255 255 255 / 28%);
   border-radius: 50%;
   background: rgb(255 255 255 / 70%);
   color: #172033;
-  animation: home-loading-breathe 1.8s ease-in-out infinite;
+  box-shadow: 0 12px 32px rgb(15 23 42 / 14%), inset 0 1px 0 rgb(255 255 255 / 85%);
 }
 
 .home-loading-logo svg {
+  display: block;
   width: 78%;
   height: 78%;
+  shape-rendering: geometricPrecision;
 }
 
 .home-loading-logo::before {
   position: absolute;
   inset: -0.4rem;
-  border: 1px solid rgb(255 255 255 / 18%);
-  border-top-color: #fd4f00;
   border-radius: 50%;
+  background: conic-gradient(
+    from 8deg,
+    transparent 0deg 205deg,
+    rgb(253 79 0 / 8%) 240deg,
+    rgb(253 79 0 / 46%) 290deg,
+    #fd4f00 340deg,
+    rgb(253 79 0 / 54%) 354deg,
+    transparent 360deg
+  );
+  -webkit-mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - 2px),
+    #000 calc(100% - 1.25px)
+  );
+  mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - 2px),
+    #000 calc(100% - 1.25px)
+  );
   content: "";
   animation: home-loading-spin 1.2s linear infinite;
 }
@@ -179,12 +198,19 @@ html.dark-theme .home-loading-logo {
   border-color: rgb(0 240 255 / 32%);
   background: #020408;
   color: #f8fafc;
-  box-shadow: none;
+  box-shadow: 0 12px 36px rgb(0 0 0 / 42%), inset 0 1px 0 rgb(255 255 255 / 8%);
 }
 
 html.dark-theme .home-loading-logo::before {
-  border-color: rgb(255 255 255 / 14%);
-  border-top-color: #00f0ff;
+  background: conic-gradient(
+    from 8deg,
+    transparent 0deg 205deg,
+    rgb(0 240 255 / 8%) 240deg,
+    rgb(0 240 255 / 46%) 290deg,
+    #00f0ff 340deg,
+    rgb(0 240 255 / 54%) 354deg,
+    transparent 360deg
+  );
 }
 
 html.dark-theme .home-loading-caption {
@@ -228,17 +254,8 @@ html.dark-theme .home-loading-caption {
   }
 }
 
-@keyframes home-loading-breathe {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.035); }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .home-loading-logo::before {
-    animation: none;
-  }
-
-  .home-loading-logo {
     animation: none;
   }
 }

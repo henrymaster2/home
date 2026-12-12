@@ -1551,7 +1551,10 @@ defmodule HomeWeb.Text.Test do
           phx-click=""
         >
           <button
-            phx-click="close_modal"
+            id="join-home-modal-back"
+            type="button"
+            phx-hook=".JoinHomeModalBack"
+            aria-label="Go back"
             class="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
             style="color: var(--color-text)"
           >
@@ -1599,7 +1602,9 @@ defmodule HomeWeb.Text.Test do
           </div>
 
           <div class="space-y-3">
-            <button
+            <a
+              id="join-home-google-sign-in"
+              href="/auth/google"
               class="w-full py-3 px-4 rounded-xl font-medium text-sm flex items-center justify-center gap-3 transition-all hover:scale-[1.02] active:scale-95 border"
               style="background: white; color: #333; border-color: #e5e5e5;"
             >
@@ -1619,7 +1624,7 @@ defmodule HomeWeb.Text.Test do
                 />
               </svg>
               Continue with Google
-            </button>
+            </a>
             <button
               class="w-full py-3 px-4 rounded-xl font-medium text-sm flex items-center justify-center gap-3 transition-all hover:scale-[1.02] active:scale-95 text-white"
               style="background: #000;"
@@ -1636,6 +1641,26 @@ defmodule HomeWeb.Text.Test do
           </p>
         </div>
       </div>
+      <script :type={Phoenix.LiveView.ColocatedHook} name=".JoinHomeModalBack">
+        export default {
+          mounted() {
+            this.el.addEventListener("click", event => {
+              event.preventDefault()
+              event.stopPropagation()
+
+              const previousPage = document.referrer
+              const canGoBack =
+                window.history.length > 1 &&
+                previousPage &&
+                new URL(previousPage).origin === window.location.origin
+
+              this.pushEvent("close_modal", {}, () => {
+                if (canGoBack) window.history.back()
+              })
+            })
+          }
+        }
+      </script>
     <% end %>
     <%= if @show_exit_confirmation do %>
       <div

@@ -1,7 +1,6 @@
 defmodule HomeWeb.Client do
   use Phoenix.LiveView
 
-  @spec mount(any(), any(), any()) :: {:ok, any()}
   def mount(_params, _session, socket) do
     {:ok, socket}
   end
