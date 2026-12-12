@@ -29,7 +29,6 @@ defmodule HomeWeb.Router do
     post "/users/log_in", UserSessionController, :create
     delete "/users/log_out", UserSessionController, :delete
     live "/pass", Text.Pass
-    live "/verification", Lite.Register
     post "/theme", ThemeController, :update
     get "/auth/google", GoogleAuthController, :request
     get "/auth/google/callback", GoogleAuthController, :callback
@@ -98,6 +97,7 @@ defmodule HomeWeb.Router do
       live "/users/register", UserLive.Registration, :new
       live "/users/log-in", UserLive.Login, :new
       live "/users/log-in/:token", UserLive.Confirmation, :new
+      live "/verification", Lite.Register
       live "/process", Process.Text
       live "/test-house", Text.Test
       live "/test", Text.Test

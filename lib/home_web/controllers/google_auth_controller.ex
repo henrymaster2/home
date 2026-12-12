@@ -6,58 +6,62 @@ defmodule HomeWeb.GoogleAuthController do
   alias Home.Accounts
 
   def request(conn, _params) do
-    config = [
-      client_id: Application.fetch_env!(:home, :google_oauth)[:client_id],
-      client_secret: Application.fetch_env!(:home, :google_oauth)[:client_secret],
-      redirect_uri: url(~p"/auth/google/callback")
-    ]
-
-    case Google.authorize_url(config) do
+    case Google.authorize_url(google_config(conn)) do
       {:ok, %{url: url, session_params: session_params}} ->
         conn
         |> put_session(:google_session_params, session_params)
         |> redirect(external: url)
 
       {:error, reason} ->
-        IO.inspect(reason, label: "GOOGLE AUTHORIZATION ERROR")
-
-        conn
-        |> put_flash(:error, "Unable to connect to Google.")
-        |> redirect(to: ~p"/profile")
+        auth_error(conn, reason)
     end
   end
 
   def callback(conn, params) do
-    session_params = get_session(conn, :google_session_params)
+    case get_session(conn, :google_session_params) do
+      nil ->
+        auth_error(conn, :missing_oauth_session)
 
-    config =
-      [
-        client_id: Application.fetch_env!(:home, :google_oauth)[:client_id],
-        client_secret: Application.fetch_env!(:home, :google_oauth)[:client_secret],
-        redirect_uri: url(~p"/auth/google/callback")
-      ]
-      |> Keyword.put(:session_params, session_params)
+      session_params ->
+        config =
+          google_config(conn)
+          |> Keyword.put(:session_params, session_params)
 
-    case Google.callback(config, params) do
-      {:ok, %{user: google_user}} ->
-        case Accounts.find_or_create_google_user(google_user) do
-          {:ok, user} ->
-            conn
-            |> put_flash(:info, "Successfully signed in with Google!")
-            |> UserAuth.log_in_user(user, %{})
+        case Google.callback(config, params) do
+          {:ok, %{user: google_user}} ->
+            case Accounts.find_or_create_google_user(google_user) do
+              {:ok, user} ->
+                conn
+                |> delete_session(:google_session_params)
+                |> put_flash(:info, "Successfully signed in with Google!")
+                |> UserAuth.log_in_user(user, %{})
 
-          user ->
-            conn
-            |> put_flash(:info, "Successfully signed in with Google!")
-            |> UserAuth.log_in_user(user, %{})
+              {:error, reason} ->
+                auth_error(conn, reason)
+            end
 
           {:error, reason} ->
-            IO.inspect(reason, label: "GOOGLE USER ERROR")
-
-            conn
-            |> put_flash(:error, "Unable to sign in with Google.")
-            |> redirect(to: ~p"/profile")
+            auth_error(conn, reason)
         end
     end
+  end
+
+  defp google_config(_conn) do
+    oauth = Application.fetch_env!(:home, :google_oauth)
+
+    [
+      client_id: Keyword.fetch!(oauth, :client_id),
+      client_secret: Keyword.fetch!(oauth, :client_secret),
+      redirect_uri: url(~p"/auth/google/callback")
+    ]
+  end
+
+  defp auth_error(conn, reason) do
+    IO.inspect(reason, label: "GOOGLE AUTHENTICATION ERROR")
+
+    conn
+    |> delete_session(:google_session_params)
+    |> put_flash(:error, "Unable to sign in with Google. Please try again.")
+    |> redirect(to: ~p"/profile")
   end
 end

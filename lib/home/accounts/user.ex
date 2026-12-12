@@ -32,6 +32,16 @@ defmodule Home.Accounts.User do
     |> password_changeset(attrs, opts)
   end
 
+  # for google auth registration it desnt call the oasswrd changeset
+  def oauth_registration_changeset(user, attrs) do
+    user
+    |> cast(attrs, [:names, :email, :confirmed_at, :role])
+    |> validate_required([:names, :email, :confirmed_at])
+    |> validate_length(:names, min: 2, max: 100)
+    |> validate_format(:email, ~r/^[^\s]+@[^\s]+$/)
+    |> unique_constraint(:email)
+  end
+
   def login_changeset(user, attrs \\ %{}) do
     user
     |> cast(attrs, [:email, :password])

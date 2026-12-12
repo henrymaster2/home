@@ -102,18 +102,27 @@ defmodule Home.Accounts do
   @doc """
   Finds an existing user by Google ID or email, or creates a new user with Google identity.
   """
-  def find_or_create_google_user(google_user) do
-    google_id = google_user["sub"]
-    email = google_user["email"]
 
-    case Repo.get_by(UserIdentity, provider: "google", provider_user_id: google_id) do
+  def find_or_create_google_user(
+        %{
+          "sub" => google_id,
+          "email" => email,
+          "email_verified" => true
+        } = google_user
+      )
+      when is_binary(google_id) and byte_size(google_id) > 0 and
+             is_binary(email) and byte_size(email) > 0 do
+    case Repo.get_by(UserIdentity,
+           provider: "google",
+           provider_user_id: google_id
+         ) do
       %UserIdentity{user_id: user_id} ->
         {:ok, get_user!(user_id)}
 
       nil ->
         case get_user_by_email(email) do
-          %User{} = user ->
-            create_google_identity(user, google_id)
+          %User{} ->
+            {:error, :account_already_exists}
 
           nil ->
             create_google_user(google_user, google_id)
@@ -121,27 +130,16 @@ defmodule Home.Accounts do
     end
   end
 
-  # Creates a Google UserIdentity record linked to an existing user.
-  defp create_google_identity(user, google_id) do
-    %UserIdentity{}
-    |> UserIdentity.changeset(%{
-      provider: "google",
-      provider_user_id: google_id,
-      user_id: user.id
-    })
-    |> Repo.insert()
-    |> case do
-      {:ok, _identity} -> user
-      {:error, changeset} -> {:error, changeset}
-    end
+  def find_or_create_google_user(_google_user) do
+    {:error, :invalid_or_unverified_google_account}
   end
 
-  # Creates a new user and links a Google identity in a single database transaction.
+  # Creates a Google UserIdentity record linked to an existing user.
   defp create_google_user(google_user, google_id) do
     Repo.transact(fn ->
       with {:ok, user} <-
              %User{}
-             |> User.registration_changeset(%{
+             |> User.oauth_registration_changeset(%{
                names: google_user["name"],
                email: google_user["email"],
                confirmed_at: DateTime.utc_now()
@@ -157,8 +155,7 @@ defmodule Home.Accounts do
              |> Repo.insert() do
         {:ok, user}
       else
-        {:error, changeset} ->
-          {:error, changeset}
+        {:error, reason} -> {:error, reason}
       end
     end)
   end

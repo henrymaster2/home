@@ -17,14 +17,17 @@ defmodule HomeWeb.Text.Test do
 
     tab =
       cond do
-        params["tab"] in ["airbnb", "rent", "buy"] -> params["tab"]
+        params["tab"] in ["airbnb", "rent", "buy"] ->
+          params["tab"]
+
         shared_property ->
           case Enum.find(shared_property.units, &(&1.purpose in ["airbnb", "rent", "buy"])) do
             %{purpose: purpose} -> purpose
             _ -> "airbnb"
           end
 
-        true -> "airbnb"
+        true ->
+          "airbnb"
       end
 
     houses = list_houses(tab)
@@ -32,7 +35,7 @@ defmodule HomeWeb.Text.Test do
 
     {:ok,
      assign(socket,
-       page_title: "HOME | Find your next home",
+       page_title: "HOME | Way to your next home",
        all_houses: houses,
        searchable_houses: searchable_houses,
        houses: houses,
@@ -441,7 +444,8 @@ defmodule HomeWeb.Text.Test do
 
     property_cover =
       property.cover_image_url ||
-        case Enum.find(property.property_images, & &1.is_cover) || List.first(property.property_images) do
+        case Enum.find(property.property_images, & &1.is_cover) ||
+               List.first(property.property_images) do
           nil -> nil
           image -> image.image_url
         end
