@@ -56,12 +56,6 @@ defmodule HomeWeb.Text.Settings do
           )
         ]}
       >
-        <div class="pointer-events-none absolute inset-0 z-0 overflow-hidden">
-          <div class="absolute -left-32 -top-32 h-80 w-80 rounded-full bg-blue-400/20 blur-3xl"></div>
-          <div class="absolute -right-32 top-1/3 h-96 w-96 rounded-full bg-fuchsia-400/10 blur-3xl">
-          </div>
-          <div class="color-veil absolute inset-0"></div>
-        </div>
         <div class="relative z-10 mx-auto max-w-3xl">
           <.link
             navigate="/"
@@ -98,20 +92,20 @@ defmodule HomeWeb.Text.Settings do
                 name="hero-adjustments-horizontal"
                 class={[
                   "h-7 w-7",
-                  if(@theme == "dark", do: "text-cyan-300", else: "text-blue-600")
+                  if(@theme == "dark", do: "text-[#a9cbea]", else: "text-blue-600")
                 ]}
               />
             </div>
             <p class={[
               "text-xs font-bold uppercase tracking-[0.24em]",
-              if(@theme == "dark", do: "text-cyan-300", else: "text-blue-700")
+              if(@theme == "dark", do: "text-[#a9cbea]", else: "text-blue-700")
             ]}>
               Your account
             </p>
             <h1 class="mt-2 text-4xl font-bold tracking-tight sm:text-5xl">Settings</h1>
             <p class={[
               "mt-3 max-w-xl text-sm leading-relaxed sm:text-base",
-              if(@theme == "dark", do: "text-slate-400", else: "text-slate-600")
+              if(@theme == "dark", do: "text-[#b5c8dc]", else: "text-slate-600")
             ]}>
               Manage your profile and preferences for HOME.
             </p>
@@ -124,7 +118,7 @@ defmodule HomeWeb.Text.Settings do
                   <div class={[
                     "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl",
                     if(@theme == "dark",
-                      do: "bg-violet-400/10 text-violet-200",
+                      do: "bg-[#a9cbea]/10 text-[#a9cbea]",
                       else: "bg-indigo-50 text-indigo-700"
                     )
                   ]}>
@@ -137,7 +131,7 @@ defmodule HomeWeb.Text.Settings do
                     <h2 class="font-semibold">Appearance</h2>
                     <p class={[
                       "mt-1 text-sm",
-                      if(@theme == "dark", do: "text-slate-400", else: "text-slate-600")
+                      if(@theme == "dark", do: "text-[#b5c8dc]", else: "text-slate-600")
                     ]}>
                       {if @theme == "dark", do: "Dark mode is on", else: "Light mode is on"}
                     </p>
@@ -155,7 +149,7 @@ defmodule HomeWeb.Text.Settings do
                   class={[
                     "relative h-8 w-14 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-4",
                     if(@theme == "dark",
-                      do: "bg-cyan-500 focus-visible:ring-cyan-300/30",
+                      do: "bg-[#a9cbea] focus-visible:ring-[#a9cbea]/30",
                       else: "bg-blue-600 focus-visible:ring-blue-500/25"
                     )
                   ]}
@@ -184,7 +178,7 @@ defmodule HomeWeb.Text.Settings do
                   <h2 class="font-semibold">Notifications</h2>
                   <p class={[
                     "mt-1 text-sm",
-                    if(@theme == "dark", do: "text-slate-400", else: "text-slate-600")
+                    if(@theme == "dark", do: "text-[#b5c8dc]", else: "text-slate-600")
                   ]}>
                     Notification controls are coming soon. Your current preferences are unchanged.
                   </p>
@@ -192,7 +186,7 @@ defmodule HomeWeb.Text.Settings do
                 <span class={[
                   "rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider",
                   if(@theme == "dark",
-                    do: "bg-slate-800 text-slate-400",
+                    do: "bg-slate-800 text-[#b5c8dc]",
                     else: "bg-slate-100 text-slate-500"
                   )
                 ]}>
@@ -300,7 +294,7 @@ defmodule HomeWeb.Text.Settings do
                 <div>
                   <p class={[
                     "text-xs font-bold uppercase tracking-[0.2em]",
-                    if(@theme == "dark", do: "text-cyan-300", else: "text-blue-600")
+                    if(@theme == "dark", do: "text-[#a9cbea]", else: "text-blue-600")
                   ]}>
                     HOME · ACCOUNT
                   </p>
@@ -350,7 +344,7 @@ defmodule HomeWeb.Text.Settings do
                   ]}>
                     <span class={[
                       "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/10",
-                      if(@theme == "dark", do: "text-cyan-300", else: "text-blue-700")
+                      if(@theme == "dark", do: "text-[#a9cbea]", else: "text-blue-700")
                     ]}>
                       <svg
                         aria-hidden="true"
@@ -368,7 +362,7 @@ defmodule HomeWeb.Text.Settings do
                       <h3 class="text-sm font-semibold">Find a place</h3>
                       <p class={[
                         "mt-1 text-xs leading-relaxed",
-                        if(@theme == "dark", do: "text-slate-400", else: "text-slate-600")
+                        if(@theme == "dark", do: "text-[#b5c8dc]", else: "text-slate-600")
                       ]}>
                         Browse homes, open a listing, and explore its available units and photos.
                       </p>
@@ -382,8 +376,8 @@ defmodule HomeWeb.Text.Settings do
                     )
                   ]}>
                     <span class={[
-                      "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-500/10",
-                      if(@theme == "dark", do: "text-violet-300", else: "text-violet-700")
+                      "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-500/10 dark:bg-orange-400/10",
+                      if(@theme == "dark", do: "text-[#f3a06d]", else: "text-violet-700")
                     ]}>
                       <svg
                         aria-hidden="true"
@@ -405,7 +399,7 @@ defmodule HomeWeb.Text.Settings do
                       <h3 class="text-sm font-semibold">Request a booking</h3>
                       <p class={[
                         "mt-1 text-xs leading-relaxed",
-                        if(@theme == "dark", do: "text-slate-400", else: "text-slate-600")
+                        if(@theme == "dark", do: "text-[#b5c8dc]", else: "text-slate-600")
                       ]}>
                         Choose an available unit and send a booking request to the owner.
                       </p>
@@ -419,7 +413,7 @@ defmodule HomeWeb.Text.Settings do
                   <h3 class="text-sm font-semibold">Contact us</h3>
                   <p class={[
                     "mt-1 text-xs",
-                    if(@theme == "dark", do: "text-slate-400", else: "text-slate-600")
+                    if(@theme == "dark", do: "text-[#b5c8dc]", else: "text-slate-600")
                   ]}>
                     We’re happy to help with your questions.
                   </p>
@@ -431,7 +425,7 @@ defmodule HomeWeb.Text.Settings do
                     >
                       <span class={[
                         "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/10",
-                        if(@theme == "dark", do: "text-cyan-300", else: "text-blue-700")
+                        if(@theme == "dark", do: "text-[#a9cbea]", else: "text-blue-700")
                       ]}>
                         <svg
                           aria-hidden="true"
@@ -601,14 +595,14 @@ defmodule HomeWeb.Text.Settings do
                 </div>
                 <p class={[
                   "mt-5 text-center text-sm",
-                  if(@theme == "dark", do: "text-slate-400", else: "text-slate-600")
+                  if(@theme == "dark", do: "text-[#b5c8dc]", else: "text-slate-600")
                 ]}>
                   Already have an account?
                   <.link
                     navigate="/users/log-in"
                     class={[
                       "ml-1 font-bold underline-offset-4 hover:underline",
-                      if(@theme == "dark", do: "text-cyan-300", else: "text-blue-700")
+                      if(@theme == "dark", do: "text-[#a9cbea]", else: "text-blue-700")
                     ]}
                   >
                     Log in
@@ -646,22 +640,19 @@ defmodule HomeWeb.Text.Settings do
             --accent-2: #ff0099;
             --glass-bg: rgba(255,255,255,0.68);
             --glass-border: rgba(255,255,255,0.82);
-            background:
-              radial-gradient(ellipse at 50% 0%, rgba(37,99,235,0.07), transparent 55%),
-              var(--color-bg);
+            background: var(--color-bg);
           }
           .house-finder.dark-theme {
-            --color-bg: #080b14;
-            --color-grid: rgba(0,240,255,0.03);
-            --color-text: #e8e8f0;
-            --color-text-dim: #9aa8bd;
-            --accent-1: #00d9f5;
-            --accent-2: #bc13fe;
-            --glass-bg: rgba(15,20,34,0.72);
-            --glass-border: rgba(255,255,255,0.1);
-            background:
-              radial-gradient(ellipse at 50% 0%, rgba(0,217,245,0.09), transparent 50%),
-              var(--color-bg);
+            --color-bg: #0c1219;
+            --color-grid: rgba(157,184,211,0.15);
+            --color-text: #f2f6fb;
+            --color-text-dim: #b5c8dc;
+            --accent-1: #a9cbea;
+            --accent-2: #f3a06d;
+            --glass-bg: rgba(20,31,44,0.96);
+            --glass-bg-strong: rgba(20,31,44,0.99);
+            --glass-border: rgba(126,158,190,0.24);
+            background: var(--color-bg);
           }
           .settings-card {
             border-color: color-mix(in srgb, var(--glass-border) 84%, var(--accent-1));
@@ -709,10 +700,6 @@ defmodule HomeWeb.Text.Settings do
             background: color-mix(in srgb, var(--glass-bg) 84%, transparent);
           }
           .settings-modal { background: var(--glass-bg); color: var(--color-text); }
-          .color-veil {
-            background: linear-gradient(135deg, color-mix(in srgb, var(--accent-1) 7%, transparent), transparent 52%, color-mix(in srgb, var(--accent-2) 6%, transparent));
-            mix-blend-mode: soft-light;
-          }
           @media (prefers-reduced-motion: reduce) {
             .settings-card, .bottom-nav-item { transition: none; }
             .settings-card:hover, .bottom-nav-item:active { transform: none; }

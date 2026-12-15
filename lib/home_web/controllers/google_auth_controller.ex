@@ -62,6 +62,6 @@ defmodule HomeWeb.GoogleAuthController do
     conn
     |> delete_session(:google_session_params)
     |> put_flash(:error, "Unable to sign in with Google. Please try again.")
-    |> redirect(to: ~p"/profile")
+    |> redirect(to: ~p"/client")
   end
 end

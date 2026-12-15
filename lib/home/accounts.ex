@@ -117,7 +117,8 @@ defmodule Home.Accounts do
            provider_user_id: google_id
          ) do
       %UserIdentity{user_id: user_id} ->
-        {:ok, get_user!(user_id)}
+        user = get_user!(user_id)
+        sync_google_profile(user, google_user)
 
       nil ->
         case get_user_by_email(email) do
@@ -141,6 +142,7 @@ defmodule Home.Accounts do
              %User{}
              |> User.oauth_registration_changeset(%{
                names: google_user["name"],
+               avatar_url: google_user["picture"],
                email: google_user["email"],
                confirmed_at: DateTime.utc_now()
              })
@@ -159,6 +161,24 @@ defmodule Home.Accounts do
       end
     end)
   end
+
+  defp sync_google_profile(user, google_user) do
+    attrs =
+      %{}
+      |> maybe_put_profile(:names, google_user["name"])
+      |> maybe_put_profile(:avatar_url, google_user["picture"])
+
+    if map_size(attrs) == 0 do
+      {:ok, user}
+    else
+      user
+      |> Ecto.Changeset.change(attrs)
+      |> Repo.update()
+    end
+  end
+
+  defp maybe_put_profile(attrs, _key, value) when not is_binary(value) or value == "", do: attrs
+  defp maybe_put_profile(attrs, key, value), do: Map.put(attrs, key, value)
 
   # ============================================================================
   # Email & Password Management

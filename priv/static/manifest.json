@@ -4,8 +4,8 @@
   "description": "Airbnb management system",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0a0f12",
-  "theme_color": "#0a0f12",
+  "background_color": "#0c1219",
+  "theme_color": "#0c1219",
   "orientation": "portrait",
   "icons": [
     {

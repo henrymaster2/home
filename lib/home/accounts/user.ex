@@ -5,6 +5,7 @@ defmodule Home.Accounts.User do
 
   schema "users" do
     field :names, :string
+    field :avatar_url, :string
     field :email, :string
     field :id_number, :string
     field :phone, :string
@@ -35,7 +36,7 @@ defmodule Home.Accounts.User do
   # for google auth registration it desnt call the oasswrd changeset
   def oauth_registration_changeset(user, attrs) do
     user
-    |> cast(attrs, [:names, :email, :confirmed_at, :role])
+    |> cast(attrs, [:names, :email, :avatar_url, :confirmed_at, :role])
     |> validate_required([:names, :email, :confirmed_at])
     |> validate_length(:names, min: 2, max: 100)
     |> validate_format(:email, ~r/^[^\s]+@[^\s]+$/)

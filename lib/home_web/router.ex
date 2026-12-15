@@ -93,7 +93,7 @@ defmodule HomeWeb.Router do
       ] do
       live "/", Text.Test, :index
       live "/settings", Text.Settings
-      live "/client", Client
+      live "/client", Text.Client, :index
       live "/users/register", UserLive.Registration, :new
       live "/users/log-in", UserLive.Login, :new
       live "/users/log-in/:token", UserLive.Confirmation, :new

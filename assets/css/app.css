@@ -18,7 +18,7 @@ html {
 }
 
 html.dark-theme {
-  background: #0a0f12;
+  background: #0c1219;
   color-scheme: dark;
 }
 
@@ -29,7 +29,7 @@ body {
 }
 
 html.dark-theme body {
-  background-color: #0a0f12 !important;
+  background-color: #0c1219 !important;
 }
 
 body {
@@ -185,18 +185,18 @@ body {
 
 html.dark-theme .home-loading-screen {
   color: #f8fafc;
-  background: rgb(2 2 4 / 72%);
+  background: rgb(12 18 25 / 72%);
 }
 
 html.dark-theme .home-loading-content {
-  border-color: rgb(255 255 255 / 12%);
-  background: #080b14;
+  border-color: rgb(126 158 190 / 24%);
+  background: #141f2c;
   box-shadow: none;
 }
 
 html.dark-theme .home-loading-logo {
-  border-color: rgb(0 240 255 / 32%);
-  background: #020408;
+  border-color: rgb(169 203 234 / 32%);
+  background: #111c28;
   color: #f8fafc;
   box-shadow: 0 12px 36px rgb(0 0 0 / 42%), inset 0 1px 0 rgb(255 255 255 / 8%);
 }
@@ -205,10 +205,10 @@ html.dark-theme .home-loading-logo::before {
   background: conic-gradient(
     from 8deg,
     transparent 0deg 205deg,
-    rgb(0 240 255 / 8%) 240deg,
-    rgb(0 240 255 / 46%) 290deg,
-    #00f0ff 340deg,
-    rgb(0 240 255 / 54%) 354deg,
+    rgb(169 203 234 / 8%) 240deg,
+    rgb(169 203 234 / 46%) 290deg,
+    #a9cbea 340deg,
+    rgb(169 203 234 / 54%) 354deg,
     transparent 360deg
   );
 }

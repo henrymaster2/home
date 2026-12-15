@@ -27,7 +27,7 @@ export const PropertyPhotoGallery = {
 
     this.el.addEventListener("scroll", this.onScroll, {passive: true})
     this.onDoubleClick = event => {
-      if (event.target.closest("button")) return
+      if (this.el.dataset.likeEnabled === "false" || event.target.closest("button")) return
 
       this.pushEvent("like_property", {id: this.el.dataset.houseId})
     }

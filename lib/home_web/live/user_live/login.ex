@@ -4,10 +4,12 @@ defmodule HomeWeb.UserLive.Login do
   alias Home.Accounts.User
   @impl true
   def mount(_params, _session, socket) do
+    theme = socket.assigns.theme
     changeset = Accounts.change_user_login(%User{})
 
     socket =
       assign(socket,
+        theme: theme,
         form: to_form(changeset),
         show_password: false
       )
@@ -64,30 +66,40 @@ defmodule HomeWeb.UserLive.Login do
       >
         <div class="pointer-events-none absolute inset-0 overflow-hidden">
           <div class="absolute -left-32 -top-32 h-80 w-80 rounded-full bg-blue-400/20 blur-3xl"></div>
-          <div class="absolute -bottom-40 -right-24 h-96 w-96 rounded-full bg-fuchsia-400/10 blur-3xl">
+          <div class="absolute -bottom-40 -right-24 h-96 w-96 rounded-full bg-fuchsia-400/10 dark:bg-orange-400/10 blur-3xl">
           </div>
           <div class="color-veil absolute inset-0"></div>
         </div>
-        <div class="relative w-full max-w-md">
+        <div class="relative flex w-full max-w-md flex-col">
           <.link
             navigate="/"
             class={[
-              "bottom-nav-glass mb-5 inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition hover:-translate-x-0.5",
+              "bottom-nav-glass order-2 mt-5 inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition hover:-translate-x-0.5 sm:order-1 sm:mb-5 sm:mt-0",
               if(@theme == "dark",
                 do: "text-slate-300 hover:text-white",
                 else: "text-slate-700 hover:text-slate-950"
               )
             ]}
           >
-            <.icon name="hero-arrow-left" class="h-4 w-4" /> Back to homes
+            <svg
+              aria-hidden="true"
+              class="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+            >
+              <path stroke-linecap="round" stroke-linejoin="round" d="m15 18-6-6 6-6M9 12h12" />
+            </svg>
+            Back to homes
           </.link>
 
-          <section class="glass-panel login-card rounded-3xl p-6 sm:p-8">
+          <section class="glass-panel login-card order-1 rounded-3xl p-6 sm:order-2 sm:p-8">
             <div class="mb-7 text-center">
               <div class={[
                 "mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border",
                 if(@theme == "dark",
-                  do: "border-white/10 bg-white/5 text-cyan-300",
+                  do: "border-white/10 bg-white/5 text-[#a9cbea]",
                   else: "border-white/60 bg-white/55 text-blue-700"
                 )
               ]}>
@@ -95,7 +107,7 @@ defmodule HomeWeb.UserLive.Login do
               </div>
               <p class={[
                 "text-xs font-bold uppercase tracking-[0.24em]",
-                if(@theme == "dark", do: "text-cyan-300", else: "text-blue-700")
+                if(@theme == "dark", do: "text-[#a9cbea]", else: "text-blue-700")
               ]}>
                 Welcome back
               </p>
@@ -107,7 +119,7 @@ defmodule HomeWeb.UserLive.Login do
               </h1>
               <p class={[
                 "mt-2 text-sm",
-                if(@theme == "dark", do: "text-slate-400", else: "text-slate-600")
+                if(@theme == "dark", do: "text-[#b5c8dc]", else: "text-slate-600")
               ]}>
                 Find your saved homes and manage your bookings.
               </p>
@@ -129,7 +141,7 @@ defmodule HomeWeb.UserLive.Login do
                   "mt-1 block w-full rounded-xl border px-4 py-3 text-sm outline-none transition focus:ring-4",
                   if(@theme == "dark",
                     do:
-                      "border-white/10 bg-slate-950/40 text-white placeholder-slate-500 focus:border-cyan-400 focus:ring-cyan-400/15",
+                      "border-white/10 bg-[#111c28] text-white placeholder-slate-400 focus:border-[#a9cbea] focus:ring-[#a9cbea]/15",
                     else:
                       "border-blue-200/80 bg-white/65 text-slate-900 placeholder-slate-500 focus:border-blue-500 focus:ring-blue-500/15"
                   )
@@ -155,7 +167,7 @@ defmodule HomeWeb.UserLive.Login do
                       "mt-1 block w-full rounded-xl border px-4 py-3 pr-12 text-sm outline-none transition focus:ring-4",
                       if(@theme == "dark",
                         do:
-                          "border-white/10 bg-slate-950/40 text-white placeholder-slate-500 focus:border-cyan-400 focus:ring-cyan-400/15",
+                          "border-white/10 bg-[#111c28] text-white placeholder-slate-400 focus:border-[#a9cbea] focus:ring-[#a9cbea]/15",
                         else:
                           "border-blue-200/80 bg-white/65 text-slate-900 placeholder-slate-500 focus:border-blue-500 focus:ring-blue-500/15"
                       )
@@ -168,7 +180,7 @@ defmodule HomeWeb.UserLive.Login do
                     class={[
                       "absolute right-3 top-1/2 -translate-y-1/2 transition-colors",
                       if(@theme == "dark",
-                        do: "text-slate-400 hover:text-white",
+                        do: "text-[#b5c8dc] hover:text-white",
                         else: "text-slate-500 hover:text-slate-900"
                       )
                     ]}
@@ -229,7 +241,7 @@ defmodule HomeWeb.UserLive.Login do
             <div class={[
               "mt-6 border-t pt-5 text-center text-sm",
               if(@theme == "dark",
-                do: "border-white/10 text-slate-400",
+                do: "border-white/10 text-[#b5c8dc]",
                 else: "border-blue-200/60 text-slate-600"
               )
             ]}>
@@ -238,7 +250,7 @@ defmodule HomeWeb.UserLive.Login do
                 navigate={~p"/users/register"}
                 class={[
                   "ml-1 font-bold hover:underline",
-                  if(@theme == "dark", do: "text-cyan-300", else: "text-blue-700")
+                  if(@theme == "dark", do: "text-[#a9cbea]", else: "text-blue-700")
                 ]}
               >
                 Register
@@ -258,14 +270,17 @@ defmodule HomeWeb.UserLive.Login do
             background: radial-gradient(ellipse at 50% 0%, rgba(37,99,235,0.07), transparent 55%), var(--color-bg);
           }
           .house-finder.dark-theme {
-            --color-bg: #080b14;
-            --color-grid: rgba(0,240,255,0.03);
-            --accent-1: #00d9f5;
-            --accent-2: #bc13fe;
-            --glass-bg: rgba(15,20,34,0.72);
-            --glass-border: rgba(255,255,255,0.1);
-            color: #e8e8f0;
-            background: radial-gradient(ellipse at 50% 0%, rgba(0,217,245,0.09), transparent 50%), var(--color-bg);
+            --color-bg: #0c1219;
+            --color-grid: rgba(157,184,211,0.15);
+            --color-text: #f2f6fb;
+            --color-text-dim: #b5c8dc;
+            --accent-1: #a9cbea;
+            --accent-2: #f3a06d;
+            --glass-bg: rgba(20,31,44,0.96);
+            --glass-bg-strong: rgba(20,31,44,0.99);
+            --glass-border: rgba(126,158,190,0.24);
+            color: var(--color-text);
+            background: var(--color-bg);
           }
           .glass-panel { background: var(--glass-bg); border: 1px solid var(--glass-border); backdrop-filter: blur(24px) saturate(155%); -webkit-backdrop-filter: blur(24px) saturate(155%); box-shadow: 0 18px 48px rgba(34,56,99,0.13), inset 0 1px 0 rgba(255,255,255,0.72); }
           .dark-theme .glass-panel { box-shadow: 0 18px 48px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.04); }

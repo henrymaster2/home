@@ -689,8 +689,8 @@ defmodule HomeWeb.Text.Test do
               </div>
 
               <div
-                class="flex items-center justify-between mt-3 pt-2 border-t text-[11px] md:text-xs font-mono"
-                style="border-color: color-mix(in srgb, var(--color-text-dim) 15%, transparent); color: var(--color-text-dim)"
+                class="flex items-center justify-between mt-3 pt-2 text-[11px] md:text-xs font-mono"
+                style="color: var(--color-text-dim)"
               >
                 <span>{house.unit_count} units · {house.available_unit_count} available</span>
                 <span class="font-bold" style="color: var(--accent-1)">View units</span>
@@ -1733,8 +1733,6 @@ defmodule HomeWeb.Text.Test do
         class="house-section hero-section relative w-full overflow-hidden snap-start shrink-0 flex items-center justify-center"
         data-index="0"
       >
-        <div class="hero-grid-floor absolute bottom-0 left-0 right-0 h-1/2 pointer-events-none"></div>
-
         <div class="absolute inset-0 pointer-events-none overflow-hidden">
           <div class="particle" style="left:10%;top:20%;animation-delay:0s"></div>
 
@@ -1820,7 +1818,7 @@ defmodule HomeWeb.Text.Test do
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 w-full max-w-3xl mb-8">
             <div class="glass-panel rounded-xl p-4 flex items-start gap-3 hover:scale-[1.02] transition-transform cursor-default">
               <div
-                class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
+                class="feature-location-icon w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
                 style="background: color-mix(in srgb, var(--accent-1) 10%, transparent); color: var(--accent-1)"
               >
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1851,7 +1849,7 @@ defmodule HomeWeb.Text.Test do
 
             <div class="glass-panel rounded-xl p-4 flex items-start gap-3 hover:scale-[1.02] transition-transform cursor-default">
               <div
-                class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
+                class="feature-verified-icon w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
                 style="background: color-mix(in srgb, var(--accent-2) 10%, transparent); color: var(--accent-2)"
               >
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2255,8 +2253,8 @@ defmodule HomeWeb.Text.Test do
                 </div>
               </div>
               <!-- Mobile: Stacked Card -->
-              <div class="absolute inset-x-0 top-[6.75rem] bottom-20 z-10 flex items-stretch p-3 pointer-events-none md:hidden">
-                <div class="glass-panel mx-auto flex h-full w-full max-w-md flex-col overflow-y-auto overscroll-y-auto touch-pan-y rounded-3xl pointer-events-auto">
+              <div class="tiktok-mobile-frame pointer-events-none md:hidden">
+                <div class="tiktok-mobile-panel glass-panel flex h-full w-full flex-col overflow-y-auto overscroll-y-auto touch-pan-y rounded-3xl pointer-events-auto">
                   <%!-- Carousel --%>
                   <div
                     id={"property-photo-gallery-mobile-#{house.id}"}
@@ -2641,15 +2639,15 @@ defmodule HomeWeb.Text.Test do
         background: var(--color-bg);
       }
       .house-finder.dark-theme {
-        --color-bg: #020204;
-        --color-grid: rgba(0,240,255,0.03);
-        --color-text: #e8e8f0;
-        --color-text-dim: #7777aa;
-        --accent-1: #00f0ff;
-        --accent-2: #bc13fe;
-        --glass-bg: rgba(8,8,14,0.55);
-        --glass-bg-strong: rgba(8,8,14,0.85);
-        --glass-border: rgba(255,255,255,0.06);
+        --color-bg: #0c1219;
+        --color-grid: rgba(157,184,211,0.15);
+        --color-text: #f2f6fb;
+        --color-text-dim: #b5c8dc;
+        --accent-1: #a9cbea;
+        --accent-2: #f3a06d;
+        --glass-bg: rgba(20,31,44,0.96);
+        --glass-bg-strong: rgba(20,31,44,0.99);
+        --glass-border: rgba(126,158,190,0.24);
         background: var(--color-bg);
       }
       .grid-bg {
@@ -2657,6 +2655,10 @@ defmodule HomeWeb.Text.Test do
           linear-gradient(var(--color-grid) 1px, transparent 1px),
           linear-gradient(90deg, var(--color-grid) 1px, transparent 1px);
         background-size: 60px 60px;
+      }
+      .house-finder.dark-theme .grid-bg {
+        background-image: radial-gradient(var(--color-grid) 1px, transparent 1px);
+        background-size: 14px 14px;
       }
       .scanlines::after {
         content: "";
@@ -2690,6 +2692,23 @@ defmodule HomeWeb.Text.Test do
         scroll-snap-align: start;
         flex-shrink: 0;
         position: relative;
+      }
+      .tiktok-mobile-frame {
+        position: absolute;
+        top: max(6.75rem, calc(env(safe-area-inset-top) + 6.75rem));
+        bottom: calc(
+          max(1rem, env(safe-area-inset-bottom)) + clamp(3rem, 9vw, 3.5rem) +
+            clamp(0.375rem, 1.8vw, 0.5rem) + clamp(0.375rem, 1.8vw, 0.5rem) + 1rem
+        );
+        left: 50%;
+        z-index: 10;
+        box-sizing: border-box;
+        width: min(92vw, 24rem);
+        padding: 0.75rem 0 0;
+        transform: translateX(-50%);
+      }
+      .tiktok-mobile-panel {
+        min-width: 0;
       }
       .property-bottom-nav {
         bottom: max(1rem, env(safe-area-inset-bottom));
@@ -2725,6 +2744,23 @@ defmodule HomeWeb.Text.Test do
       .top-tab-inactive {
         color: var(--color-text-dim);
         border: 1px solid transparent;
+      }
+      .house-finder.dark-theme .top-tab-inactive {
+        color: #ffffff;
+      }
+      .house-finder.dark-theme .top-tab-active {
+        background: color-mix(in srgb, var(--accent-1) 28%, transparent);
+        color: #ffffff;
+        border-color: color-mix(in srgb, var(--accent-1) 55%, transparent);
+        box-shadow: 0 0 15px color-mix(in srgb, var(--accent-1) 22%, transparent), inset 0 1px 0 rgba(255,255,255,0.12);
+      }
+      .house-finder.dark-theme .feature-location-icon {
+        background-color: rgba(0,240,255,0.1) !important;
+        color: #00f0ff !important;
+      }
+      .house-finder.dark-theme .feature-verified-icon {
+        background-color: rgba(188,19,254,0.1) !important;
+        color: #bc13fe !important;
       }
       .top-tab-inactive:hover {
         background: color-mix(in srgb, var(--color-text) 5%, transparent);
@@ -2762,19 +2798,8 @@ defmodule HomeWeb.Text.Test do
       .dark-theme .color-veil {
         background: linear-gradient(135deg, color-mix(in srgb, var(--accent-1) 12%, transparent) 0%, transparent 50%, color-mix(in srgb, var(--accent-2) 12%, transparent) 100%);
       }
-      .hero-grid-floor {
-        background-image:
-          linear-gradient(var(--color-grid) 1px, transparent 1px),
-          linear-gradient(90deg, var(--color-grid) 1px, transparent 1px);
-        background-size: 40px 40px;
-        transform: perspective(500px) rotateX(60deg);
-        transform-origin: bottom center;
-        mask-image: linear-gradient(to top, rgba(0,0,0,0.6), transparent);
-        -webkit-mask-image: linear-gradient(to top, rgba(0,0,0,0.6), transparent);
-      }
       .hologram-frame {
         transform-style: preserve-3d;
-        animation: holo-float 6s ease-in-out infinite;
       }
       .hologram-screen {
         background: rgba(0,0,0,0.3);
@@ -2809,10 +2834,6 @@ defmodule HomeWeb.Text.Test do
         opacity: 0;
         animation: particle-rise 4s ease-in-out infinite;
         box-shadow: 0 0 6px var(--accent-1);
-      }
-      @keyframes holo-float {
-        0%, 100% { transform: translateY(0px) rotateX(2deg); }
-        50% { transform: translateY(-12px) rotateX(-1deg); }
       }
       @keyframes scanline-move {
         0% { background-position: 0 0; }
@@ -2879,10 +2900,10 @@ defmodule HomeWeb.Text.Test do
       .house-finder.dark-theme button[class*="bg-fuchsia"],
       .house-finder.dark-theme button[class*="bg-purple"],
       .house-finder.dark-theme button[style*="linear-gradient"]:not(#book-unit-button) {
-        background: #080b14 !important;
+        background: #172433 !important;
         background-image: none !important;
-        color: #ffffff !important;
-        border-color: #00f0ff !important;
+        color: #f2f6fb !important;
+        border-color: #38536d !important;
         box-shadow: none !important;
       }
     </style>
