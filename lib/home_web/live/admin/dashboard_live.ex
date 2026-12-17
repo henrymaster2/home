@@ -56,7 +56,7 @@ defmodule HomeWeb.Admin.DashboardLive do
     {:noreply,
      socket
      |> assign(:theme, new_theme)
-     |> push_event("set-theme", %{theme: new_theme})}
+     |> push_event("set_global_theme", %{theme: new_theme})}
   end
 
   @impl true
@@ -72,13 +72,13 @@ defmodule HomeWeb.Admin.DashboardLive do
       id="admin-dashboard-root"
       phx-hook="HouseFinder"
       class={[
-        "min-h-[100dvh] relative overflow-x-hidden transition-colors duration-500 font-sans",
-        @theme == "dark" && "dark bg-[#0a0f1e] text-slate-200",
-        @theme == "light" && "bg-gray-50 text-gray-800"
+        "admin-dashboard min-h-[100dvh] relative overflow-x-hidden transition-colors duration-500 font-sans",
+        @theme == "dark" && "dark dark-theme bg-[#0c1219] text-[#f2f6fb]",
+        @theme == "light" && "bg-[#f0f4fb] text-[#111827]"
       ]}
     >
       <%!-- Ambient Glow Background --%>
-      <div class="fixed inset-0 pointer-events-none z-0 transition-opacity duration-500">
+      <div class="grid-bg fixed inset-0 pointer-events-none z-0 transition-opacity duration-500">
         <div class={[
           "absolute top-[-10%] left-[-10%] w-[600px] h-[600px] rounded-full blur-[120px]",
           @theme == "dark" && "bg-blue-900/20",
@@ -101,7 +101,7 @@ defmodule HomeWeb.Admin.DashboardLive do
 
       <%!-- Mobile Header --%>
       <div class={[
-        "lg:hidden flex items-center justify-between p-4 pt-[max(1rem,env(safe-area-inset-top))] sticky top-0 z-40 backdrop-blur-md border-b transition-colors duration-500",
+        "glass-panel lg:hidden flex items-center justify-between p-4 pt-[max(1rem,env(safe-area-inset-top))] sticky top-0 z-40 backdrop-blur-md border-b transition-colors duration-500",
         @theme == "dark" && "bg-[#0d1321]/80 border-slate-800/50",
         @theme == "light" && "bg-white/80 border-gray-200/50"
       ]}>
@@ -178,7 +178,7 @@ defmodule HomeWeb.Admin.DashboardLive do
       <div class="flex relative z-10">
         <%!-- Sidebar --%>
         <aside class={[
-          "fixed lg:sticky top-0 left-0 z-30 h-dvh w-64 backdrop-blur-xl border-r transition-all duration-300 overflow-y-auto",
+          "glass-panel fixed lg:sticky top-0 left-0 z-30 h-dvh w-64 backdrop-blur-xl border-r transition-all duration-300 overflow-y-auto",
           @theme == "dark" && "bg-[#0d1321]/90 border-slate-800/50",
           @theme == "light" && "bg-white/90 border-gray-200/50",
           @sidebar_open && "translate-x-0",
@@ -331,7 +331,7 @@ defmodule HomeWeb.Admin.DashboardLive do
               DASHBOARD OVERVIEW
             </h1>
             <div class={[
-              "inline-flex items-center gap-2 px-4 py-2 rounded-full backdrop-blur-sm border transition-colors",
+              "glass-panel inline-flex items-center gap-2 px-4 py-2 rounded-full backdrop-blur-sm border transition-colors",
               @theme == "dark" && "bg-slate-800/50 border-slate-700/50 text-slate-300",
               @theme == "light" && "bg-white border-gray-200 shadow-sm text-gray-600"
             ]}>
@@ -540,6 +540,71 @@ defmodule HomeWeb.Admin.DashboardLive do
           </div>
         </main>
       </div>
+      <style>
+        #admin-dashboard-root {
+          --color-bg: #f0f4fb;
+          --color-grid: rgba(35, 75, 150, 0.055);
+          --color-text: #111827;
+          --color-text-dim: #56647a;
+          --accent-1: #2459d3;
+          --accent-2: #df4f91;
+          --glass-bg: rgba(255, 255, 255, 0.68);
+          --glass-bg-strong: rgba(255, 255, 255, 0.84);
+          --glass-border: rgba(65, 91, 140, 0.19);
+          color: var(--color-text);
+          background: var(--color-bg);
+          font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        #admin-dashboard-root.dark-theme,
+        html[data-theme="dark"] #admin-dashboard-root {
+          --color-bg: #0c1219;
+          --color-grid: rgba(157, 184, 211, 0.15);
+          --color-text: #f2f6fb;
+          --color-text-dim: #b5c8dc;
+          --accent-1: #a9cbea;
+          --accent-2: #f3a06d;
+          --glass-bg: rgba(20, 31, 44, 0.96);
+          --glass-bg-strong: rgba(20, 31, 44, 0.99);
+          --glass-border: rgba(126, 158, 190, 0.24);
+        }
+        html[data-theme="light"] #admin-dashboard-root {
+          --color-bg: #f0f4fb;
+          --color-grid: rgba(35, 75, 150, 0.055);
+          --color-text: #111827;
+          --color-text-dim: #56647a;
+          --accent-1: #2459d3;
+          --accent-2: #df4f91;
+          --glass-bg: rgba(255, 255, 255, 0.68);
+          --glass-bg-strong: rgba(255, 255, 255, 0.84);
+          --glass-border: rgba(65, 91, 140, 0.19);
+        }
+        #admin-dashboard-root .grid-bg {
+          background-image:
+            linear-gradient(var(--color-grid) 1px, transparent 1px),
+            linear-gradient(90deg, var(--color-grid) 1px, transparent 1px);
+          background-size: 60px 60px;
+        }
+        #admin-dashboard-root.dark-theme .grid-bg,
+        html[data-theme="dark"] #admin-dashboard-root .grid-bg {
+          background-image: radial-gradient(var(--color-grid) 1px, transparent 1px);
+          background-size: 14px 14px;
+        }
+        #admin-dashboard-root .glass-panel {
+          background: var(--glass-bg);
+          backdrop-filter: blur(20px);
+          -webkit-backdrop-filter: blur(20px);
+          border-color: var(--glass-border);
+          box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+        }
+        #admin-dashboard-root:not(.dark-theme) .glass-panel,
+        html[data-theme="light"] #admin-dashboard-root .glass-panel {
+          box-shadow: 0 18px 48px rgba(34, 56, 99, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+        }
+        #admin-dashboard-root.dark-theme .glass-panel,
+        html[data-theme="dark"] #admin-dashboard-root .glass-panel {
+          box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+        }
+      </style>
     </div>
     """
   end
@@ -783,7 +848,7 @@ defmodule HomeWeb.Admin.DashboardLive do
 
     ~H"""
     <div class={[
-      "rounded-2xl border backdrop-blur-md p-5 transition-colors duration-500",
+      "glass-panel rounded-2xl border backdrop-blur-md p-5 transition-colors duration-500",
       @theme == "dark" && "bg-slate-900/40 border-slate-700/40 shadow-xl shadow-black/20",
       @theme == "light" && "bg-white/70 border-gray-200/60 shadow-lg shadow-gray-200/30",
       @class
@@ -814,7 +879,7 @@ defmodule HomeWeb.Admin.DashboardLive do
   defp stat_card(assigns) do
     ~H"""
     <div class={[
-      "rounded-2xl border backdrop-blur-md p-5 transition-all duration-300 group",
+      "glass-panel rounded-2xl border backdrop-blur-md p-5 transition-all duration-300 group",
       @theme == "dark" &&
         "bg-slate-900/40 border-slate-700/40 shadow-xl shadow-black/20 hover:border-slate-600/50",
       @theme == "light" &&
@@ -1006,7 +1071,7 @@ defmodule HomeWeb.Admin.DashboardLive do
   defp pipeline_column(assigns) do
     ~H"""
     <div class={[
-      "rounded-xl border p-3 transition-colors",
+      "glass-panel rounded-xl border p-3 transition-colors",
       @theme == "dark" && "bg-slate-800/30 border-slate-700/30",
       @theme == "light" && "bg-gray-50/50 border-gray-200/60"
     ]}>
@@ -1040,7 +1105,7 @@ defmodule HomeWeb.Admin.DashboardLive do
   defp pipeline_card(assigns) do
     ~H"""
     <div class={[
-      "p-3 rounded-lg border transition-all group",
+      "glass-panel p-3 rounded-lg border transition-all group",
       @theme == "dark" && "bg-slate-800/50 border-slate-700/40 hover:border-slate-600/60",
       @theme == "light" && "bg-white border-gray-200 shadow-sm hover:border-gray-300"
     ]}>
@@ -1100,7 +1165,7 @@ defmodule HomeWeb.Admin.DashboardLive do
   defp transaction_row(assigns) do
     ~H"""
     <div class={[
-      "flex items-center gap-3 p-3 rounded-lg border transition-colors",
+      "glass-panel flex items-center gap-3 p-3 rounded-lg border transition-colors",
       @theme == "dark" && "bg-slate-800/20 border-slate-700/20 hover:bg-slate-800/40",
       @theme == "light" && "bg-gray-50/50 border-gray-200/60 hover:bg-gray-100/50"
     ]}>
